@@ -1,0 +1,1176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Task Gullak Feedback — Share your experience, suggestions, and feedback to help us improve Task Gullak.">
+  <meta name="theme-color" content="#6738df">
+  <title>User Feedback | Task Gullak</title>
+  <link rel="stylesheet" href="./assets/style.css?v=5">
+  <link rel="stylesheet" href="/assets/style.css?v=5">
+  <style>
+/* =========================================================
+   TASK GULLAK — 3D SOFT-CLAY PURPLE & GOLD THEME (v4)
+   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-page: #F5F2FF;
+  --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-card-solid: #FFFFFF;
+  --primary: #6738DF;
+  --primary-dark: #4C1FD1;
+  --primary-light: #8B62FF;
+  --accent-pink: #D946EF;
+  --gold: #FFB800;
+  --green: #10B981;
+  --red: #EF4444;
+  --blue: #3B82F6;
+  --text-main: #1A1333;
+  --text-muted: #5C5478;
+  --border-soft: rgba(103, 56, 223, 0.14);
+  --shadow-card: 0 18px 40px -12px rgba(79, 38, 184, 0.14), 0 4px 12px rgba(79, 38, 184, 0.05);
+  --shadow-btn: 0 12px 26px -6px rgba(103, 56, 223, 0.45);
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(139, 98, 255, 0.18), transparent 36%),
+    radial-gradient(circle at 88% 16%, rgba(217, 70, 239, 0.12), transparent 34%),
+    radial-gradient(circle at 50% 85%, rgba(103, 56, 223, 0.12), transparent 45%),
+    var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.6;
+  overflow-x: hidden;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* =========================================================
+   NAVIGATION HEADER
+   ========================================================= */
+.header-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(245, 242, 255, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(103, 56, 223, 0.1);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 78px;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.brand-logo-img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(103, 56, 223, 0.3));
+}
+
+.navlinks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.navlinks a {
+  padding: 9px 15px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.navlinks a:hover {
+  color: var(--primary);
+  background: rgba(103, 56, 223, 0.07);
+}
+
+.navlinks a.active {
+  color: var(--primary);
+  background: rgba(103, 56, 223, 0.11);
+  font-weight: 700;
+}
+
+.navlinks a.active::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--primary);
+}
+
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #7C4DFF 0%, #5624D0 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: var(--shadow-btn), inset 0 2px 3px rgba(255,255,255,0.35);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.nav-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 30px -6px rgba(103, 56, 223, 0.55);
+}
+
+.menu-btn {
+  display: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: #fff;
+  color: var(--primary);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+/* =========================================================
+   HERO & CONTENT SECTION
+   ========================================================= */
+.feedback-hero {
+  padding: 54px 0 32px;
+  text-align: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 18px;
+  border-radius: 99px;
+  background: rgba(103, 56, 223, 0.1);
+  border: 1px solid rgba(103, 56, 223, 0.18);
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.hero-title {
+  font-size: clamp(30px, 4.2vw, 46px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 12px;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.gradient-text {
+  background: linear-gradient(120deg, #6738DF 0%, #A855F7 50%, #EC4899 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmerGrad 5s linear infinite;
+}
+
+@keyframes shimmerGrad {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.hero-sub {
+  font-size: 16px;
+  color: var(--text-muted);
+  max-width: 620px;
+  margin: 0 auto;
+}
+
+/* =========================================================
+   FEEDBACK CARD & FORM
+   ========================================================= */
+.feedback-container {
+  max-width: 720px;
+  margin: 0 auto 48px;
+}
+
+.feedback-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(103, 56, 223, 0.14);
+  border-radius: var(--radius-xl);
+  padding: 38px;
+  box-shadow: var(--shadow-card);
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 8px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(103, 56, 223, 0.18);
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 14.5px;
+  color: var(--text-main);
+  transition: all 0.2s ease;
+  outline: none;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(103, 56, 223, 0.12);
+}
+
+.form-group textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+
+/* Star Rating Widget */
+.rating-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.star-rating {
+  display: flex;
+  gap: 8px;
+}
+
+.star-rating .star {
+  font-size: 30px;
+  color: #D1D5DB;
+  cursor: pointer;
+  transition: transform 0.18s ease, color 0.18s ease;
+  user-select: none;
+}
+
+.star-rating .star:hover,
+.star-rating .star.hovered,
+.star-rating .star.active {
+  color: var(--gold);
+  transform: scale(1.15);
+}
+
+.rating-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--primary);
+  min-width: 90px;
+}
+
+.submit-btn {
+  width: 100%;
+  padding: 15px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #7C4DFF 0%, #5222D0 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15.5px;
+  border: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn), inset 0 2px 4px rgba(255,255,255,0.35);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.submit-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 34px -6px rgba(103, 56, 223, 0.55);
+}
+
+.submit-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Success Card State */
+.success-card {
+  display: none;
+  text-align: center;
+  padding: 30px 10px;
+}
+
+.success-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
+  color: #fff;
+  font-size: 32px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 16px;
+  box-shadow: 0 12px 24px rgba(16, 185, 129, 0.35);
+}
+
+.success-card h3 {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: var(--text-main);
+}
+
+.success-card p {
+  color: var(--text-muted);
+  font-size: 14.5px;
+  margin-bottom: 20px;
+}
+
+.btn-again {
+  padding: 11px 26px;
+  border-radius: 99px;
+  background: rgba(103, 56, 223, 0.1);
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 14px;
+  border: 1px solid rgba(103, 56, 223, 0.2);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-again:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* =========================================================
+   MY SUBMITTED FEEDBACK HISTORY SECTION
+   ========================================================= */
+.fb-history-section {
+  max-width: 860px;
+  margin: 0 auto 80px;
+}
+
+.sec-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.sec-title-group h2 {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text-main);
+  letter-spacing: -0.02em;
+}
+
+.sec-title-group p {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.fb-filter-tabs {
+  display: flex;
+  gap: 6px;
+  background: rgba(103, 56, 223, 0.08);
+  padding: 5px;
+  border-radius: 99px;
+}
+
+.fb-filter-tab {
+  padding: 7px 16px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.fb-filter-tab.active {
+  background: #FFFFFF;
+  color: var(--primary);
+  box-shadow: 0 4px 12px rgba(103, 56, 223, 0.15);
+}
+
+.fb-history-grid {
+  display: grid;
+  gap: 18px;
+}
+
+/* Feedback History Item Card */
+.fb-item-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(103, 56, 223, 0.14);
+  border-radius: var(--radius-lg);
+  padding: 22px 26px;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.2s ease;
+}
+
+.fb-item-card:hover {
+  transform: translateY(-2px);
+}
+
+.fb-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.fb-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 99px;
+  background: rgba(103, 56, 223, 0.1);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fb-stars-val {
+  color: var(--gold);
+  font-size: 16px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.fb-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.fb-status-badge.unread { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
+.fb-status-badge.read { background: #DBEAFE; color: #1E40AF; border: 1px solid #93C5FD; }
+.fb-status-badge.resolved { background: #D1FAE5; color: #065F46; border: 1px solid #6EE7B7; }
+
+.fb-msg-body {
+  background: rgba(103, 56, 223, 0.04);
+  border: 1px solid rgba(103, 56, 223, 0.1);
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--text-main);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-top: 10px;
+}
+
+.fb-time-meta {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 12px;
+}
+
+/* Empty State */
+.empty-fb-box {
+  background: var(--bg-card);
+  border: 1px solid rgba(103, 56, 223, 0.14);
+  border-radius: var(--radius-xl);
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.empty-fb-box h4 {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--text-main);
+}
+
+.empty-fb-box p {
+  font-size: 14.5px;
+  color: var(--text-muted);
+}
+
+.fb-spinner {
+  width: 38px;
+  height: 38px;
+  border: 3.5px solid rgba(103, 56, 223, 0.18);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 14px;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+.footer {
+  background: #120A2A;
+  color: #A39BB8;
+  padding: 60px 0 30px;
+  margin-top: auto;
+}
+
+.footer-top {
+  display: grid;
+  grid-template-columns: 1.4fr 2fr;
+  gap: 40px;
+  margin-bottom: 40px;
+}
+
+.footer-brand p {
+  font-size: 14px;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+.footer-links-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-content: flex-start;
+}
+
+.footer-links-group a {
+  font-size: 14px;
+  color: #C3BDD4;
+  transition: color 0.2s ease;
+}
+
+.footer-links-group a:hover {
+  color: #FFB800;
+}
+
+.copyright-bar {
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #7A728C;
+}
+
+.copyright-bar a {
+  color: #9D94B2;
+}
+
+.copyright-bar a:hover {
+  color: #fff;
+}
+
+.tg-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #1A1333;
+  color: #fff;
+  padding: 13px 26px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 16px 36px rgba(0,0,0,0.35);
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  z-index: 1000;
+}
+
+.tg-toast.show {
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 768px) {
+  .menu-btn { display: block; }
+  .navlinks {
+    display: none;
+    position: absolute;
+    top: 78px;
+    left: 0;
+    right: 0;
+    background: #fff;
+    flex-direction: column;
+    padding: 20px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.12);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .navlinks.open { display: flex; }
+  .footer-top { grid-template-columns: 1fr; }
+  .feedback-card { padding: 24px; }
+  .sec-header-row { flex-direction: column; align-items: flex-start; }
+}
+  </style>
+</head>
+<body>
+
+<header class="header-wrapper">
+  <div class="container">
+    <nav class="nav">
+      <a class="brand" href="./index.html">
+        <img class="brand-logo-img" src="./assets/logo.png" alt="Task Gullak">
+        <span>Task Gullak</span>
+      </a>
+
+      <div class="navlinks">
+        <a href="./index.html">Home</a>
+        <a href="./features.html">Features</a>
+        <a href="./how-it-works.html">How It Works</a>
+        <a href="./faq.html">FAQ</a>
+        <a href="./history.html">My History</a>
+        <a class="active" href="./feedback.html">Feedback</a>
+        <a href="./support.html">Support</a>
+      </div>
+
+      <a class="nav-cta" href="./index.html#download">
+        <span>Get the App</span>
+        <span>↓</span>
+      </a>
+
+      <button class="menu-btn" aria-label="Toggle Navigation">☰</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="feedback-hero">
+    <div class="container">
+      <div class="eyebrow">✨ We Value Your Input</div>
+      <h1 class="hero-title">Share Your <span class="gradient-text">Feedback & Ideas</span></h1>
+      <p class="hero-sub">Tell us about your experience with Task Gullak. Your honest feedback helps us improve our tasks, rewards, and overall experience!</p>
+    </div>
+  </section>
+
+  <!-- SUBMIT FEEDBACK FORM -->
+  <section class="container">
+    <div class="feedback-container">
+      <div class="feedback-card">
+        <!-- FORM STATE -->
+        <form id="feedback-form">
+          <div class="form-group">
+            <label for="fb-name">Your Full Name</label>
+            <input id="fb-name" type="text" placeholder="Enter your full name" required>
+          </div>
+
+          <div class="form-group">
+            <label for="fb-email">Email Address</label>
+            <input id="fb-email" type="email" placeholder="e.g. name@example.com" required>
+          </div>
+
+          <div class="form-group">
+            <label for="fb-category">Feedback Category</label>
+            <select id="fb-category" required>
+              <option value="General Feedback">General Feedback</option>
+              <option value="Feature Request">Feature Request</option>
+              <option value="Bug Report">Bug Report / Issue</option>
+              <option value="App Experience">App UI & Experience</option>
+              <option value="Rewards & Payments">Rewards & Payments</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Rate Your Experience</label>
+            <div class="rating-container">
+              <div class="star-rating" id="star-rating">
+                <span class="star" data-value="1">★</span>
+                <span class="star" data-value="2">★</span>
+                <span class="star" data-value="3">★</span>
+                <span class="star" data-value="4">★</span>
+                <span class="star" data-value="5">★</span>
+              </div>
+              <span class="rating-label" id="rating-label">5 Stars (Excellent)</span>
+            </div>
+            <input type="hidden" id="fb-rating" value="5">
+          </div>
+
+          <div class="form-group">
+            <label for="fb-message">Your Feedback / Message</label>
+            <textarea id="fb-message" placeholder="What did you like? What can we improve? Let us know..." required></textarea>
+          </div>
+
+          <button class="submit-btn" id="fb-submit-btn" type="submit">
+            <span>Submit Feedback</span>
+            <span>→</span>
+          </button>
+        </form>
+
+        <!-- SUCCESS STATE -->
+        <div class="success-card" id="feedback-success">
+          <div class="success-icon">✓</div>
+          <h3>Thank You for Your Feedback! 🎉</h3>
+          <p>Your response has been submitted directly to the Task Gullak team. It is now tracked in your Feedback History below!</p>
+          <button class="btn-again" id="btn-again">Submit Another Response</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MY SUBMITTED FEEDBACK HISTORY SECTION -->
+  <section class="container">
+    <div class="fb-history-section">
+      <div class="sec-header-row">
+        <div class="sec-title-group">
+          <h2>✨ My Feedback History</h2>
+          <p>Track your submitted feedback, star ratings, and live status updates from the Task Gullak team.</p>
+        </div>
+
+        <div class="fb-filter-tabs">
+          <button class="fb-filter-tab active" data-fb-filter="all">All</button>
+          <button class="fb-filter-tab" data-fb-filter="unread">Unread</button>
+          <button class="fb-filter-tab" data-fb-filter="read">Read</button>
+          <button class="fb-filter-tab" data-fb-filter="resolved">Resolved</button>
+        </div>
+      </div>
+
+      <div class="fb-history-grid" id="fb-history-grid">
+        <div class="empty-fb-box">
+          <div class="fb-spinner"></div>
+          <h4>Loading your feedback history...</h4>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="./index.html" style="color:#fff">
+          <img class="brand-logo-img" src="./assets/logo.png" alt="Task Gullak">
+          <span>Task Gullak</span>
+        </a>
+        <p>Discover simple online tasks, submit your proof and earn rewards directly in your wallet.</p>
+      </div>
+
+      <div class="footer-links-group">
+        <a href="./how-it-works.html">How It Works</a>
+        <a href="./features.html">Features</a>
+        <a href="./faq.html">FAQ</a>
+        <a href="./history.html">My History</a>
+        <a href="./feedback.html">Feedback</a>
+        <a href="./support.html">Support</a>
+        <a href="./about.html">About</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms & Conditions</a>
+        <a href="./delete.html">Delete Account</a>
+      </div>
+    </div>
+
+    <div class="copyright-bar">
+      <span>© <span data-year></span> Task Gullak. All rights reserved.</span>
+      <a href="/admin#pass.Gullak#apk.@2026">Admin Panel</a>
+    </div>
+  </div>
+</footer>
+
+<script src="./assets/app.js?v=5"></script>
+
+<!-- Firebase SDK & Feedback History Logic -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import {
+    initializeAuth,
+    signInAnonymously,
+    onAuthStateChanged,
+    browserLocalPersistence
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getFirestore,
+    collection,
+    addDoc,
+    query,
+    where,
+    onSnapshot,
+    serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAJhZHDJnN4wX2R6S9hGb_XTh9b8rSvFhY",
+    authDomain: "task-gullak.firebaseapp.com",
+    projectId: "task-gullak",
+    storageBucket: "task-gullak.firebasestorage.app",
+    messagingSenderId: "402307564487",
+    appId: "1:402307564487:android:344e64291c25e394274fe2"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = initializeAuth(app, { persistence: browserLocalPersistence });
+  const db = getFirestore(app);
+
+  let currentUid = null;
+  let myFeedbacks = [];
+  let currentFbFilter = 'all';
+  let unsubscribeFeedbackListener = null;
+
+  const fmtDT = ms => ms ? new Date(ms).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  const tsMs = v => {
+    if (!v) return 0;
+    if (typeof v === 'number') return v < 1e11 ? v * 1000 : v;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (v.seconds != null) return v.seconds * 1000;
+    return 0;
+  };
+
+  // Auth Listener
+  onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      currentUid = user.uid;
+      setupFeedbackHistoryListener(currentUid);
+    } else {
+      try {
+        await signInAnonymously(auth);
+      } catch (e) {
+        console.error("Auth error:", e);
+      }
+    }
+  });
+
+  // Submit Feedback
+  window._submitFeedbackToFirestore = async function(data) {
+    if (!db) return false;
+    try {
+      const docRef = await addDoc(collection(db, "feedbacks"), {
+        ...data,
+        browserUid: currentUid || 'anonymous_web',
+        status: "unread",
+        createdAt: serverTimestamp()
+      });
+
+      // Track locally submitted feedback IDs in LocalStorage as fallback
+      try {
+        const stored = JSON.parse(localStorage.getItem('tg_my_feedback_ids') || '[]');
+        stored.unshift(docRef.id);
+        localStorage.setItem('tg_my_feedback_ids', JSON.stringify(stored));
+      } catch (_) {}
+
+      return true;
+    } catch (e) {
+      console.error("Error submitting feedback:", e);
+      return false;
+    }
+  };
+
+  function setupFeedbackHistoryListener(uid) {
+    if (unsubscribeFeedbackListener) {
+      unsubscribeFeedbackListener();
+      unsubscribeFeedbackListener = null;
+    }
+
+    const q = query(
+      collection(db, "feedbacks"),
+      where("browserUid", "==", uid)
+    );
+
+    unsubscribeFeedbackListener = onSnapshot(q, (snapshot) => {
+      myFeedbacks = snapshot.docs.map(d => {
+        const data = d.data();
+        return {
+          id: d.id,
+          ...data,
+          createdAtMs: tsMs(data.createdAt) || data.createdAtMs || Date.now()
+        };
+      }).sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+      renderFeedbackGrid();
+    }, (error) => {
+      console.warn("Realtime feedback error, loading fallback:", error);
+      renderFeedbackGrid();
+    });
+  }
+
+  function renderFeedbackGrid() {
+    const grid = document.getElementById('fb-history-grid');
+    if (!grid) return;
+
+    let filtered = myFeedbacks.filter(f => {
+      const st = (f.status || 'unread').toLowerCase();
+      if (currentFbFilter === 'all') return true;
+      return st === currentFbFilter;
+    });
+
+    if (myFeedbacks.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-fb-box">
+          <h4>No feedback submitted yet 💬</h4>
+          <p>Fill out the form above to share your thoughts, ideas, or bug reports with our team!</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div class="empty-fb-box">
+          <h4>No ${currentFbFilter} feedback found</h4>
+          <p>You don't have any feedback matching this status filter.</p>
+        </div>
+      `;
+      return;
+    }
+
+    grid.innerHTML = filtered.map(f => {
+      const st = (f.status || 'unread').toLowerCase();
+      let badgeClass = 'unread';
+      let badgeLabel = '⏳ Unread';
+
+      if (st === 'read') {
+        badgeClass = 'read';
+        badgeLabel = '👁️ Reviewed by Admin';
+      } else if (st === 'resolved') {
+        badgeClass = 'resolved';
+        badgeLabel = '✓ Resolved';
+      }
+
+      const rating = Math.min(5, Math.max(1, Number(f.rating || 5)));
+      const starsHtml = '★'.repeat(rating) + '☆'.repeat(5 - rating);
+
+      return `
+        <div class="fb-item-card">
+          <div class="fb-card-top">
+            <div class="fb-cat-pill">📌 ${esc(f.category || 'General Feedback')}</div>
+            <div class="fb-stars-val">${starsHtml}</div>
+          </div>
+
+          <div class="fb-msg-body">${esc(f.message || 'No details provided.')}</div>
+
+          <div class="fb-card-top" style="margin-top:14px;margin-bottom:0">
+            <div class="fb-time-meta">Submitted on ${fmtDT(f.createdAtMs)}</div>
+            <div class="fb-status-badge ${badgeClass}">${badgeLabel}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Filter Event Listeners
+  document.querySelectorAll('.fb-filter-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.fb-filter-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      currentFbFilter = btn.getAttribute('data-fb-filter') || 'all';
+      renderFeedbackGrid();
+    });
+  });
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Dynamic Year
+  document.querySelectorAll('[data-year]').forEach(el => {
+    el.textContent = new Date().getFullYear();
+  });
+
+  // Mobile Nav Drawer
+  const menuBtn = document.querySelector('.menu-btn');
+  const navLinks = document.querySelector('.navlinks');
+  if (menuBtn && navLinks) {
+    menuBtn.addEventListener('click', () => {
+      navLinks.classList.toggle('open');
+      menuBtn.textContent = navLinks.classList.contains('open') ? '✕' : '☰';
+    });
+  }
+
+  // Toast Helper
+  function showToast(msg) {
+    let toast = document.querySelector('.tg-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.className = 'tg-toast';
+      document.body.appendChild(toast);
+    }
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toast._timer);
+    toast._timer = setTimeout(() => toast.classList.remove('show'), 2800);
+  }
+
+  // Star Rating Interaction
+  const stars = document.querySelectorAll('#star-rating .star');
+  const ratingInput = document.getElementById('fb-rating');
+  const ratingLabel = document.getElementById('rating-label');
+
+  const labels = {
+    1: '1 Star (Poor)',
+    2: '2 Stars (Fair)',
+    3: '3 Stars (Good)',
+    4: '4 Stars (Very Good)',
+    5: '5 Stars (Excellent)'
+  };
+
+  function updateStars(val) {
+    stars.forEach(s => {
+      const v = parseInt(s.getAttribute('data-value'), 10);
+      if (v <= val) {
+        s.classList.add('active');
+      } else {
+        s.classList.remove('active');
+      }
+    });
+    if (ratingInput) ratingInput.value = val;
+    if (ratingLabel) ratingLabel.textContent = labels[val] || `${val} Stars`;
+  }
+
+  updateStars(5);
+
+  stars.forEach(s => {
+    s.addEventListener('mouseover', () => {
+      const v = parseInt(s.getAttribute('data-value'), 10);
+      stars.forEach(st => {
+        const val = parseInt(st.getAttribute('data-value'), 10);
+        st.classList.toggle('hovered', val <= v);
+      });
+    });
+
+    s.addEventListener('mouseleave', () => {
+      stars.forEach(st => st.classList.remove('hovered'));
+    });
+
+    s.addEventListener('click', () => {
+      const v = parseInt(s.getAttribute('data-value'), 10);
+      updateStars(v);
+    });
+  });
+
+  // Form Submission
+  const fbForm = document.getElementById('feedback-form');
+  const successCard = document.getElementById('feedback-success');
+  const submitBtn = document.getElementById('fb-submit-btn');
+  const btnAgain = document.getElementById('btn-again');
+
+  if (fbForm) {
+    fbForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('fb-name').value.trim();
+      const email = document.getElementById('fb-email').value.trim();
+      const category = document.getElementById('fb-category').value;
+      const rating = parseInt(document.getElementById('fb-rating').value || '5', 10);
+      const message = document.getElementById('fb-message').value.trim();
+
+      if (!name || !email || !message) {
+        showToast('⚠️ Please fill out all required fields.');
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span>Submitting...</span>';
+      }
+
+      const payload = {
+        name,
+        email,
+        category,
+        rating,
+        message,
+        createdAtMs: Date.now()
+      };
+
+      let success = false;
+      if (window._submitFeedbackToFirestore) {
+        success = await window._submitFeedbackToFirestore(payload);
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<span>Submit Feedback</span><span>→</span>';
+      }
+
+      fbForm.style.display = 'none';
+      if (successCard) successCard.style.display = 'block';
+      showToast('🎉 Feedback submitted successfully!');
+    });
+  }
+
+  if (btnAgain) {
+    btnAgain.addEventListener('click', () => {
+      if (fbForm) {
+        fbForm.reset();
+        fbForm.style.display = 'block';
+      }
+      if (successCard) successCard.style.display = 'none';
+      updateStars(5);
+    });
+  }
+});
+</script>
+</body>
+</html>

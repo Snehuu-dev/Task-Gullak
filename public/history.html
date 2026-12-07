@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="My Task History — Track your submitted tasks, approval statuses, and rewards on Task Gullak.">
+  <meta name="theme-color" content="#6738df">
+  <title>My Task History | Task Gullak</title>
+  <link rel="stylesheet" href="./assets/style.css?v=5">
+  <link rel="stylesheet" href="/assets/style.css?v=5">
+  <style>
+/* =========================================================
+   TASK GULLAK — 3D SOFT-CLAY PURPLE & GOLD THEME (v4)
+   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-page: #F5F2FF;
+  --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-card-solid: #FFFFFF;
+  --primary: #6738DF;
+  --primary-dark: #4C1FD1;
+  --primary-light: #8B62FF;
+  --accent-pink: #D946EF;
+  --gold: #FFB800;
+  --green: #10B981;
+  --red: #EF4444;
+  --text-main: #1A1333;
+  --text-muted: #5C5478;
+  --border-soft: rgba(103, 56, 223, 0.14);
+  --shadow-card: 0 18px 40px -12px rgba(79, 38, 184, 0.14), 0 4px 12px rgba(79, 38, 184, 0.05);
+  --shadow-btn: 0 12px 26px -6px rgba(103, 56, 223, 0.45);
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(139, 98, 255, 0.18), transparent 36%),
+    radial-gradient(circle at 88% 16%, rgba(217, 70, 239, 0.12), transparent 34%),
+    radial-gradient(circle at 50% 85%, rgba(103, 56, 223, 0.12), transparent 45%),
+    var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.6;
+  overflow-x: hidden;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* =========================================================
+   NAVIGATION HEADER
+   ========================================================= */
+.header-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(245, 242, 255, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(103, 56, 223, 0.1);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 78px;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.brand-logo-img {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 10px rgba(103, 56, 223, 0.3));
+}
+
+.navlinks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.navlinks a {
+  padding: 9px 15px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+  position: relative;
+}
+
+.navlinks a:hover {
+  color: var(--primary);
+  background: rgba(103, 56, 223, 0.07);
+}
+
+.navlinks a.active {
+  color: var(--primary);
+  background: rgba(103, 56, 223, 0.11);
+  font-weight: 700;
+}
+
+.navlinks a.active::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: var(--primary);
+}
+
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #7C4DFF 0%, #5624D0 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: var(--shadow-btn), inset 0 2px 3px rgba(255,255,255,0.35);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.nav-cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 30px -6px rgba(103, 56, 223, 0.55);
+}
+
+.menu-btn {
+  display: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  border: 1px solid var(--border-soft);
+  background: #fff;
+  color: var(--primary);
+  font-size: 20px;
+  cursor: pointer;
+}
+
+/* =========================================================
+   HERO & STATS
+   ========================================================= */
+.history-hero {
+  padding: 48px 0 28px;
+  text-align: center;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 18px;
+  border-radius: 99px;
+  background: rgba(103, 56, 223, 0.1);
+  border: 1px solid rgba(103, 56, 223, 0.18);
+  color: var(--primary);
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.hero-title {
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 10px;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.gradient-text {
+  background: linear-gradient(120deg, #6738DF 0%, #A855F7 50%, #EC4899 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmerGrad 5s linear infinite;
+}
+
+@keyframes shimmerGrad {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+.hero-sub {
+  font-size: 15.5px;
+  color: var(--text-muted);
+  max-width: 620px;
+  margin: 0 auto 20px;
+}
+
+/* Session Pill */
+.session-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 99px;
+  background: #FFFFFF;
+  border: 1px solid rgba(103, 56, 223, 0.16);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  box-shadow: 0 4px 12px rgba(103, 56, 223, 0.06);
+}
+
+.session-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+}
+
+/* Stats Cards */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 18px;
+  margin-bottom: 32px;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(103, 56, 223, 0.14);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  transition: transform 0.2s ease;
+}
+
+.stat-card:hover {
+  transform: translateY(-3px);
+}
+
+.stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.stat-icon.total { background: rgba(103, 56, 223, 0.12); color: var(--primary); }
+.stat-icon.approved { background: rgba(16, 185, 129, 0.12); color: var(--green); }
+.stat-icon.pending { background: rgba(255, 184, 0, 0.15); color: #B48000; }
+.stat-icon.rejected { background: rgba(239, 68, 68, 0.12); color: var(--red); }
+
+.stat-info .val {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.1;
+}
+
+.stat-info .lbl {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* =========================================================
+   FILTERS & HISTORY CARDS
+   ========================================================= */
+.controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.filter-tabs {
+  display: flex;
+  gap: 8px;
+  background: rgba(103, 56, 223, 0.08);
+  padding: 5px;
+  border-radius: 99px;
+}
+
+.filter-tab {
+  padding: 8px 18px;
+  border-radius: 99px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filter-tab.active {
+  background: #FFFFFF;
+  color: var(--primary);
+  box-shadow: 0 4px 12px rgba(103, 56, 223, 0.15);
+}
+
+.history-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 20px;
+  margin-bottom: 80px;
+}
+
+/* Submission Card */
+.sub-card {
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(103, 56, 223, 0.14);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.sub-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 22px 48px -12px rgba(79, 38, 184, 0.22);
+}
+
+.sub-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.task-title {
+  font-size: 16.5px;
+  font-weight: 800;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.reward-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border-radius: 99px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+  font-weight: 800;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.sub-meta {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Status Badges */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 800;
+  align-self: flex-start;
+}
+
+.status-badge.pending {
+  background: #FEF3C7;
+  color: #92400E;
+  border: 1px solid #FCD34D;
+}
+
+.status-badge.approved {
+  background: #D1FAE5;
+  color: #065F46;
+  border: 1px solid #6EE7B7;
+}
+
+.status-badge.rejected {
+  background: #FEE2E2;
+  color: #991B1B;
+  border: 1px solid #FCA5A5;
+}
+
+.proof-snippet {
+  background: rgba(103, 56, 223, 0.05);
+  border: 1px dashed rgba(103, 56, 223, 0.18);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: var(--text-main);
+  margin-top: 12px;
+  word-break: break-word;
+}
+
+.rejection-note {
+  background: #FFF5F5;
+  border: 1px solid #FECDD3;
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #9F1239;
+  margin-top: 12px;
+}
+
+.card-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(103, 56, 223, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.view-btn {
+  background: transparent;
+  border: none;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  transition: opacity 0.2s ease;
+}
+
+.view-btn:hover {
+  opacity: 0.8;
+}
+
+/* Empty & Loading States */
+.state-box {
+  grid-column: 1 / -1;
+  background: var(--bg-card);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(103, 56, 223, 0.14);
+  border-radius: var(--radius-xl);
+  padding: 60px 24px;
+  text-align: center;
+  box-shadow: var(--shadow-card);
+}
+
+.state-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: rgba(103, 56, 223, 0.1);
+  color: var(--primary);
+  font-size: 32px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+}
+
+.state-box h3 {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: var(--text-main);
+}
+
+.state-box p {
+  font-size: 15px;
+  color: var(--text-muted);
+  max-width: 440px;
+  margin: 0 auto 24px;
+}
+
+.state-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 28px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #7C4DFF 0%, #5222D0 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 14.5px;
+  border: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.2s ease;
+}
+
+.state-btn:hover {
+  transform: translateY(-2px);
+}
+
+.spinner {
+  width: 42px;
+  height: 42px;
+  border: 4px solid rgba(103, 56, 223, 0.18);
+  border-top-color: var(--primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto 16px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* =========================================================
+   SUBMISSION DETAILS MODAL
+   ========================================================= */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(18, 10, 42, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+.modal-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-card {
+  background: #FFFFFF;
+  border-radius: var(--radius-xl);
+  max-width: 560px;
+  width: 100%;
+  padding: 32px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.3);
+  transform: translateY(20px) scale(0.96);
+  transition: transform 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  max-height: 90vh;
+  overflow-y: auto;
+  position: relative;
+}
+
+.modal-overlay.open .modal-card {
+  transform: translateY(0) scale(1);
+}
+
+.modal-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(103, 56, 223, 0.08);
+  border: none;
+  color: var(--text-muted);
+  font-size: 18px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+}
+
+.modal-close:hover {
+  background: rgba(103, 56, 223, 0.18);
+  color: var(--primary);
+}
+
+.modal-title {
+  font-size: 22px;
+  font-weight: 800;
+  margin-bottom: 6px;
+  color: var(--text-main);
+  padding-right: 40px;
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-bottom: 20px;
+}
+
+.modal-grid {
+  display: grid;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.modal-row {
+  background: var(--bg-page);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+}
+
+.modal-row .lbl { color: var(--text-muted); font-weight: 600; }
+.modal-row .val { color: var(--text-main); font-weight: 700; }
+
+.proof-img-preview {
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(103, 56, 223, 0.16);
+  margin-top: 10px;
+}
+
+/* =========================================================
+   FOOTER
+   ========================================================= */
+.footer {
+  background: #120A2A;
+  color: #A39BB8;
+  padding: 60px 0 30px;
+  margin-top: auto;
+}
+
+.footer-top {
+  display: grid;
+  grid-template-columns: 1.4fr 2fr;
+  gap: 40px;
+  margin-bottom: 40px;
+}
+
+.footer-brand p {
+  font-size: 14px;
+  margin-top: 12px;
+  line-height: 1.6;
+}
+
+.footer-links-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-content: flex-start;
+}
+
+.footer-links-group a {
+  font-size: 14px;
+  color: #C3BDD4;
+  transition: color 0.2s ease;
+}
+
+.footer-links-group a:hover {
+  color: #FFB800;
+}
+
+.copyright-bar {
+  border-top: 1px solid rgba(255,255,255,0.08);
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: #7A728C;
+}
+
+.copyright-bar a {
+  color: #9D94B2;
+}
+
+.copyright-bar a:hover {
+  color: #fff;
+}
+
+.tg-toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background: #1A1333;
+  color: #fff;
+  padding: 13px 26px;
+  border-radius: 99px;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 16px 36px rgba(0,0,0,0.35);
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  z-index: 1000;
+}
+
+.tg-toast.show {
+  transform: translateX(-50%) translateY(0);
+}
+
+@media (max-width: 768px) {
+  .menu-btn { display: block; }
+  .navlinks {
+    display: none;
+    position: absolute;
+    top: 78px;
+    left: 0;
+    right: 0;
+    background: #fff;
+    flex-direction: column;
+    padding: 20px;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.12);
+    border-bottom: 1px solid var(--border-soft);
+  }
+  .navlinks.open { display: flex; }
+  .footer-top { grid-template-columns: 1fr; }
+  .history-grid { grid-template-columns: 1fr; }
+}
+  </style>
+</head>
+<body>
+
+<header class="header-wrapper">
+  <div class="container">
+    <nav class="nav">
+      <a class="brand" href="./index.html">
+        <img class="brand-logo-img" src="./assets/logo.png" alt="Task Gullak">
+        <span>Task Gullak</span>
+      </a>
+
+      <div class="navlinks">
+        <a href="./index.html">Home</a>
+        <a href="./features.html">Features</a>
+        <a href="./how-it-works.html">How It Works</a>
+        <a href="./faq.html">FAQ</a>
+        <a class="active" href="./history.html">My History</a>
+        <a href="./feedback.html">Feedback</a>
+        <a href="./support.html">Support</a>
+      </div>
+
+      <a class="nav-cta" href="./index.html#download">
+        <span>Get the App</span>
+        <span>↓</span>
+      </a>
+
+      <button class="menu-btn" aria-label="Toggle Navigation">☰</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="history-hero">
+    <div class="container">
+      <div class="eyebrow">✦ Login-Free Activity Tracker</div>
+      <h1 class="hero-title">My Task <span class="gradient-text">Submission History</span></h1>
+      <p class="hero-sub">Track your previous task submissions, live approval statuses, and reward credits automatically remembered in this browser.</p>
+
+      <div class="session-pill">
+        <span class="session-dot"></span>
+        <span id="browser-session-id">Browser Identity: Connecting...</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="container">
+    <!-- STATS SUMMARY -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon total">📋</div>
+        <div class="stat-info">
+          <div class="val" id="stat-total">0</div>
+          <div class="lbl">Total Submissions</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon approved">✓</div>
+        <div class="stat-info">
+          <div class="val" id="stat-approved">0</div>
+          <div class="lbl">Approved</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon pending">⏳</div>
+        <div class="stat-info">
+          <div class="val" id="stat-pending">0</div>
+          <div class="lbl">Pending Review</div>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-icon rejected">✕</div>
+        <div class="stat-info">
+          <div class="val" id="stat-rejected">0</div>
+          <div class="lbl">Rejected</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CONTROLS & FILTERS -->
+    <div class="controls-bar">
+      <div class="filter-tabs">
+        <button class="filter-tab active" data-filter="all">All</button>
+        <button class="filter-tab" data-filter="pending">Pending</button>
+        <button class="filter-tab" data-filter="approved">Approved</button>
+        <button class="filter-tab" data-filter="rejected">Rejected</button>
+      </div>
+
+      <div style="font-size:13.5px;font-weight:600;color:var(--text-muted)" id="history-summary-text">
+        Showing all activity
+      </div>
+    </div>
+
+    <!-- HISTORY CARDS GRID -->
+    <div class="history-grid" id="history-grid">
+      <!-- Loading State initially -->
+      <div class="state-box">
+        <div class="spinner"></div>
+        <h3>Loading your history...</h3>
+        <p>Connecting to Firebase Anonymous Auth and fetching your persistent browser submissions.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- SUBMISSION DETAILS MODAL -->
+<div class="modal-overlay" id="details-modal">
+  <div class="modal-card">
+    <button class="modal-close" id="modal-close-btn">✕</button>
+    <div class="modal-title" id="m-task-title">Task Details</div>
+    <div class="modal-sub" id="m-sub-id">Submission ID: —</div>
+
+    <div class="modal-grid">
+      <div class="modal-row">
+        <span class="lbl">Status</span>
+        <span class="val" id="m-status-badge">Pending</span>
+      </div>
+
+      <div class="modal-row">
+        <span class="lbl">Reward Amount</span>
+        <span class="val" id="m-reward" style="color:var(--green)">₹0.00</span>
+      </div>
+
+      <div class="modal-row">
+        <span class="lbl">Submitted On</span>
+        <span class="val" id="m-date">—</span>
+      </div>
+
+      <div class="modal-row">
+        <span class="lbl">Submission Source</span>
+        <span class="val" id="m-source">Web Browser</span>
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px" id="m-proof-container">
+      <div style="font-size:13.5px;font-weight:700;color:var(--text-main);margin-bottom:6px">Submitted Proof / Comment:</div>
+      <div class="proof-snippet" id="m-proof-text">—</div>
+      <img id="m-proof-img" class="proof-img-preview" style="display:none" alt="Proof Screenshot">
+    </div>
+
+    <div id="m-rejection-container" style="display:none">
+      <div style="font-size:13.5px;font-weight:700;color:var(--red);margin-bottom:6px">Admin Rejection Reason:</div>
+      <div class="rejection-note" id="m-rejection-reason">—</div>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="./index.html" style="color:#fff">
+          <img class="brand-logo-img" src="./assets/logo.png" alt="Task Gullak">
+          <span>Task Gullak</span>
+        </a>
+        <p>Discover simple online tasks, submit your proof and earn rewards directly in your wallet.</p>
+      </div>
+
+      <div class="footer-links-group">
+        <a href="./how-it-works.html">How It Works</a>
+        <a href="./features.html">Features</a>
+        <a href="./faq.html">FAQ</a>
+        <a href="./history.html">My History</a>
+        <a href="./feedback.html">Feedback</a>
+        <a href="./support.html">Support</a>
+        <a href="./about.html">About</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms & Conditions</a>
+        <a href="./delete.html">Delete Account</a>
+      </div>
+    </div>
+
+    <div class="copyright-bar">
+      <span>© <span data-year></span> Task Gullak. All rights reserved.</span>
+      <a href="/admin#pass.Gullak#apk.@2026">Admin Panel</a>
+    </div>
+  </div>
+</footer>
+
+<script src="./assets/app.js?v=5"></script>
+
+<!-- Firebase SDK & History Logic -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import {
+    initializeAuth,
+    signInAnonymously,
+    onAuthStateChanged,
+    browserLocalPersistence
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import {
+    getFirestore,
+    collection,
+    query,
+    where,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAJhZHDJnN4wX2R6S9hGb_XTh9b8rSvFhY",
+    authDomain: "task-gullak.firebaseapp.com",
+    projectId: "task-gullak",
+    storageBucket: "task-gullak.firebasestorage.app",
+    messagingSenderId: "402307564487",
+    appId: "1:402307564487:android:344e64291c25e394274fe2"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = initializeAuth(app, { persistence: browserLocalPersistence });
+  const db = getFirestore(app);
+
+  let currentUid = null;
+  let unsubscribeListener = null;
+  let allSubmissions = [];
+  let currentFilter = 'all';
+
+  // Format Helper
+  const fmtDT = ms => ms ? new Date(ms).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  const tsMs = v => {
+    if (!v) return 0;
+    if (typeof v === 'number') return v < 1e11 ? v * 1000 : v;
+    if (typeof v.toMillis === 'function') return v.toMillis();
+    if (v.seconds != null) return v.seconds * 1000;
+    return 0;
+  };
+
+  // Auth Listener
+  onAuthStateChanged(auth, async (user) => {
+    if (user) {
+      currentUid = user.uid;
+      const idEl = document.getElementById('browser-session-id');
+      if (idEl) idEl.textContent = `Browser ID: ${currentUid.slice(0, 8)}...${currentUid.slice(-4)}`;
+      setupHistoryListener(currentUid);
+    } else {
+      try {
+        await signInAnonymously(auth);
+      } catch (err) {
+        console.error("Anonymous Auth Error:", err);
+        renderErrorState("Could not initialize browser identity. Please check your internet connection.");
+      }
+    }
+  });
+
+  function setupHistoryListener(uid) {
+    if (unsubscribeListener) {
+      unsubscribeListener();
+      unsubscribeListener = null;
+    }
+
+    const grid = document.getElementById('history-grid');
+    const q = query(
+      collection(db, "submissions"),
+      where("userId", "==", uid)
+    );
+
+    unsubscribeListener = onSnapshot(q, (snapshot) => {
+      allSubmissions = snapshot.docs.map(doc => {
+        const d = doc.data();
+        return {
+          id: doc.id,
+          ...d,
+          createdAtMs: tsMs(d.createdAt) || d.createdAtMs || Date.now()
+        };
+      }).sort((a, b) => b.createdAtMs - a.createdAtMs);
+
+      updateStats();
+      renderGrid();
+    }, (error) => {
+      console.error("Firestore Listener Error:", error);
+      renderErrorState("Error loading your submission history. " + (error.message || ''));
+    });
+  }
+
+  function updateStats() {
+    const total = allSubmissions.length;
+    const approved = allSubmissions.filter(s => (s.status || 'pending').toLowerCase() === 'approved').length;
+    const pending = allSubmissions.filter(s => (s.status || 'pending').toLowerCase() === 'pending').length;
+    const rejected = allSubmissions.filter(s => (s.status || 'pending').toLowerCase() === 'rejected').length;
+
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-approved').textContent = approved;
+    document.getElementById('stat-pending').textContent = pending;
+    document.getElementById('stat-rejected').textContent = rejected;
+  }
+
+  function renderGrid() {
+    const grid = document.getElementById('history-grid');
+    if (!grid) return;
+
+    let filtered = allSubmissions.filter(s => {
+      const st = (s.status || 'pending').toLowerCase();
+      if (currentFilter === 'all') return true;
+      return st === currentFilter;
+    });
+
+    if (allSubmissions.length === 0) {
+      grid.innerHTML = `
+        <div class="state-box">
+          <div class="state-icon">📋</div>
+          <h3>No task submissions yet</h3>
+          <p>Complete your first task on Task Gullak to start earning rewards and track your activity here!</p>
+          <a href="./index.html#tasks" class="state-btn">Browse Tasks →</a>
+        </div>
+      `;
+      return;
+    }
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `
+        <div class="state-box">
+          <div class="state-icon">🔍</div>
+          <h3>No ${currentFilter} submissions</h3>
+          <p>You don't have any submissions matching the "${currentFilter}" filter.</p>
+          <button class="btn-again" id="reset-filter-btn">Show All Submissions</button>
+        </div>
+      `;
+      const resetBtn = document.getElementById('reset-filter-btn');
+      if (resetBtn) {
+        resetBtn.onclick = () => {
+          document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+          document.querySelector('.filter-tab[data-filter="all"]')?.classList.add('active');
+          currentFilter = 'all';
+          renderGrid();
+        };
+      }
+      return;
+    }
+
+    grid.innerHTML = filtered.map(s => {
+      const st = (s.status || 'pending').toLowerCase();
+      let badgeClass = 'pending';
+      let badgeLabel = '⏳ Pending Review';
+      if (st === 'approved') { badgeClass = 'approved'; badgeLabel = '✓ Approved'; }
+      else if (st === 'rejected') { badgeClass = 'rejected'; badgeLabel = '✕ Rejected'; }
+
+      const reward = Number(s.rewardAmount || s.rewardInr || 0);
+      const proof = s.proofText || s.comment || '';
+      const rejection = s.adminReply || s.rejectionReason || '';
+
+      return `
+        <div class="sub-card" data-sub-id="${s.id}">
+          <div class="sub-header">
+            <div class="task-title">${esc(s.taskTitle || 'Task Submission')}</div>
+            <div class="reward-tag">+₹${reward}</div>
+          </div>
+
+          <div class="sub-meta">
+            <span class="meta-item">🆔 ${esc(s.taskId || s.id.slice(0, 8))}</span>
+            <span class="meta-item">📅 ${fmtDT(s.createdAtMs)}</span>
+          </div>
+
+          <div class="status-badge ${badgeClass}">
+            ${badgeLabel}
+          </div>
+
+          ${proof ? `<div class="proof-snippet"><b>Proof:</b> ${esc(proof.slice(0, 90))}${proof.length > 90 ? '...' : ''}</div>` : ''}
+          ${st === 'rejected' && rejection ? `<div class="rejection-note"><b>Reason:</b> ${esc(rejection)}</div>` : ''}
+
+          <div class="card-footer">
+            <span style="font-size:12px;color:var(--text-muted)">Source: Web</span>
+            <button class="view-btn" data-act-view="${s.id}">View Details →</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    // Attach Click Events for Details Modal
+    grid.querySelectorAll('[data-act-view]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.getAttribute('data-act-view');
+        openDetailsModal(id);
+      });
+    });
+
+    grid.querySelectorAll('.sub-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const id = card.getAttribute('data-sub-id');
+        if (id) openDetailsModal(id);
+      });
+    });
+  }
+
+  function renderErrorState(msg) {
+    const grid = document.getElementById('history-grid');
+    if (!grid) return;
+    grid.innerHTML = `
+      <div class="state-box">
+        <div class="state-icon" style="background:#FEE2E2;color:var(--red)">⚠️</div>
+        <h3>Unable to load history</h3>
+        <p>${esc(msg)}</p>
+        <button class="state-btn" id="retry-btn">Retry Connection</button>
+      </div>
+    `;
+    const retryBtn = document.getElementById('retry-btn');
+    if (retryBtn) {
+      retryBtn.onclick = () => location.reload();
+    }
+  }
+
+  function openDetailsModal(subId) {
+    const s = allSubmissions.find(x => x.id === subId);
+    if (!s) return;
+
+    document.getElementById('m-task-title').textContent = s.taskTitle || 'Task Submission';
+    document.getElementById('m-sub-id').textContent = `Submission ID: ${s.id}`;
+
+    const st = (s.status || 'pending').toLowerCase();
+    const stBadge = document.getElementById('m-status-badge');
+    if (st === 'approved') {
+      stBadge.innerHTML = '<span class="status-badge approved">✓ Approved</span>';
+    } else if (st === 'rejected') {
+      stBadge.innerHTML = '<span class="status-badge rejected">✕ Rejected</span>';
+    } else {
+      stBadge.innerHTML = '<span class="status-badge pending">⏳ Pending Review</span>';
+    }
+
+    document.getElementById('m-reward').textContent = `₹${Number(s.rewardAmount || 0)}.00`;
+    document.getElementById('m-date').textContent = fmtDT(s.createdAtMs);
+    document.getElementById('m-source').textContent = s.source === 'web' ? 'Web Browser' : 'Task Gullak App';
+
+    const proofContainer = document.getElementById('m-proof-container');
+    const proofText = document.getElementById('m-proof-text');
+    const proofImg = document.getElementById('m-proof-img');
+
+    if (s.proofText || s.screenshotBase64 || s.screenshotUrl) {
+      proofContainer.style.display = 'block';
+      proofText.textContent = s.proofText || 'Screenshot proof submitted';
+      if (s.screenshotBase64 || s.screenshotUrl) {
+        proofImg.src = s.screenshotBase64 || s.screenshotUrl;
+        proofImg.style.display = 'block';
+      } else {
+        proofImg.style.display = 'none';
+      }
+    } else {
+      proofContainer.style.display = 'none';
+    }
+
+    const rejContainer = document.getElementById('m-rejection-container');
+    const rejReason = document.getElementById('m-rejection-reason');
+    if (st === 'rejected' && (s.adminReply || s.rejectionReason)) {
+      rejContainer.style.display = 'block';
+      rejReason.textContent = s.adminReply || s.rejectionReason;
+    } else {
+      rejContainer.style.display = 'none';
+    }
+
+    document.getElementById('details-modal').classList.add('open');
+  }
+
+  function esc(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Filter Tabs Event Listeners
+  document.querySelectorAll('.filter-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+      btn.classList.add('active');
+      currentFilter = btn.getAttribute('data-filter') || 'all';
+      const summaryEl = document.getElementById('history-summary-text');
+      if (summaryEl) summaryEl.textContent = `Showing ${currentFilter} activity`;
+      renderGrid();
+    });
+  });
+
+  // Modal Close
+  const modalClose = document.getElementById('modal-close-btn');
+  const detailsModal = document.getElementById('details-modal');
+  if (modalClose && detailsModal) {
+    modalClose.onclick = () => detailsModal.classList.remove('open');
+    detailsModal.onclick = (e) => {
+      if (e.target === detailsModal) detailsModal.classList.remove('open');
+    };
+  }
+
+  // Cleanup on unload
+  window.addEventListener('beforeunload', () => {
+    if (unsubscribeListener) unsubscribeListener();
+  });
+</script>
+</body>
+</html>

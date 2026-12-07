@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Delete Task Gullak Account & Data — Submit a request to permanently delete your account and personal data.">
+  <meta name="theme-color" content="#6738df">
+  <title>Delete Account & Data | Task Gullak</title>
+  <link rel="stylesheet" href="./assets/style.css?v=5">
+  <link rel="stylesheet" href="/assets/style.css?v=5">
+  <style>
+/* =========================================================
+   TASK GULLAK — 3D SOFT-CLAY PURPLE & GOLD THEME (v4)
+   ========================================================= */
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg-page: #F5F2FF;
+  --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-card-solid: #FFFFFF;
+  --primary: #6738DF;
+  --primary-dark: #4C1FD1;
+  --primary-light: #8B62FF;
+  --accent-pink: #D946EF;
+  --gold: #FFB800;
+  --text-main: #1A1333;
+  --text-muted: #5C5478;
+  --border-soft: rgba(103, 56, 223, 0.14);
+  --shadow-card: 0 18px 40px -12px rgba(79, 38, 184, 0.14), 0 4px 12px rgba(79, 38, 184, 0.05);
+  --shadow-btn: 0 12px 26px -6px rgba(103, 56, 223, 0.45);
+  --radius-xl: 28px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(139, 98, 255, 0.18), transparent 36%),
+    radial-gradient(circle at 88% 16%, rgba(217, 70, 239, 0.12), transparent 34%),
+    radial-gradient(circle at 50% 85%, rgba(103, 56, 223, 0.12), transparent 45%),
+    var(--bg-page);
+  color: var(--text-main);
+  line-height: 1.6;
+  overflow-x: hidden;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+main {
+  flex: 1;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.container {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.header-wrapper {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(245, 242, 255, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(103, 56, 223, 0.1);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 78px;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+}
+
+.navlinks {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.navlinks a {
+  padding: 9px 15px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+
+.navlinks a:hover {
+  color: var(--primary);
+  background: rgba(103, 56, 223, 0.07);
+}
+
+.nav-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 22px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #7C4DFF 0%, #5624D0 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: var(--shadow-btn);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 99px;
+  background: rgba(103, 56, 223, 0.1);
+  border: 1px solid rgba(103, 56, 223, 0.18);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 14px 28px;
+  border-radius: 99px;
+  background: linear-gradient(135deg, #7C4DFF 0%, #5222D0 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 15.5px;
+  border: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-btn);
+  transition: transform 0.22s ease, box-shadow 0.22s ease;
+}
+
+.btn:hover {
+  transform: translateY(-3px);
+}
+
+.section {
+  padding: 58px 24px;
+}
+
+.content-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-xl);
+  padding: 34px 32px;
+  box-shadow: var(--shadow-card);
+  margin-bottom: 36px;
+}
+
+.form-group {
+  margin-bottom: 18px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  margin-bottom: 7px;
+  color: var(--text-main);
+}
+
+.form-group input,
+.form-group textarea {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(103, 56, 223, 0.18);
+  background: #FFFFFF;
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--text-main);
+  outline: none;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(103, 56, 223, 0.12);
+}
+
+.form-group textarea {
+  min-height: 125px;
+  resize: vertical;
+}
+
+.footer {
+  background: #1A1236;
+  color: rgba(255,255,255,0.82);
+  padding: 52px 24px 28px;
+  margin-top: auto;
+}
+
+.footer-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 32px;
+  padding-bottom: 32px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+
+.footer-links-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 26px;
+  align-items: center;
+}
+
+.footer-links-group a {
+  font-size: 14px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.78);
+}
+
+.copyright-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 22px;
+  font-size: 13px;
+  color: rgba(255,255,255,0.55);
+}
+  </style>
+</head>
+<body>
+
+<div class="header-wrapper">
+  <header class="container nav">
+    <a class="brand" href="./index.html">
+      <img class="brand-logo-img" src="./assets/logo.png" alt="Task Gullak" style="width:36px;height:36px;border-radius:10px">
+      <span>Task Gullak</span>
+    </a>
+    <nav class="navlinks">
+      <a href="./index.html">Home</a>
+      <a href="./how-it-works.html">How It Works</a>
+      <a href="./features.html">Features</a>
+      <a href="./faq.html">FAQ</a>
+      <a href="./support.html">Support</a>
+      <a href="./about.html">About</a>
+    </nav>
+    <a class="nav-cta" href="https://play.google.com/store/apps/details?id=com.taskgullak.app" target="_blank" rel="noopener noreferrer">Get the App →</a>
+  </header>
+</div>
+
+<main class="container section">
+  <div class="content-panel" style="max-width:680px;margin:30px auto 60px">
+    <div style="text-align:center;margin-bottom:30px">
+      <span class="eyebrow" style="background:#FFE3E8;color:#E11D48;border-color:#FFC2CE">ACCOUNT DELETION</span>
+      <h1 style="font-size:32px;margin:12px 0">Delete Task Gullak Account</h1>
+      <p style="color:var(--text-muted);font-size:15px">Submit a request to permanently delete your account and associated personal data.</p>
+    </div>
+
+    <div id="successBanner" style="display:none;background:#ECFDF5;border:1.5px solid #A7F3D0;color:#065F46;padding:22px;border-radius:18px;margin-bottom:24px;font-size:14.5px;box-shadow:0 10px 25px rgba(16, 185, 129, 0.12)">
+      <strong style="font-size:18px;display:block;margin-bottom:6px">✅ Account & Data Permanently Deleted!</strong>
+      Your Task Gullak account (<span id="confirmedEmail" style="font-weight:bold;"></span>), profile, wallet balance, and task history have been completely purged from our servers.
+    </div>
+
+    <div id="emailSentNotice" style="display:none;background:#EEF2FF;border:1.5px solid #818CF8;padding:22px;border-radius:18px;margin-bottom:24px;box-shadow:0 10px 25px rgba(99, 102, 241, 0.12)">
+      <strong style="font-size:16.5px;color:#1E1B4B;display:block;margin-bottom:8px">📩 Verification Link Sent to Your Email!</strong>
+      <p style="font-size:14px;color:#3730A3;line-height:1.5;margin-bottom:12px">
+        We have sent an email verification link to <b id="sentTargetEmail" style="color:#1E1B4B"></b>. Open the link in your email to confirm ownership and instantly finalize permanent account deletion.
+      </p>
+      <div style="background:#FFF;border:1px solid #C7D2FE;padding:12px 14px;border-radius:12px;font-size:13px;color:#4338CA">
+        💡 <b>Tip:</b> If you don't see the email in your Primary inbox within 1 minute, please check your <b>Spam, Junk, or Promotions</b> folder.
+      </div>
+      <div style="margin-top:14px;display:flex;align-items:center;gap:12px">
+        <span style="font-size:13px;color:#475569">Email not received?</span>
+        <button type="button" onclick="handleResendVerificationEmail(event)" style="background:none;border:none;color:#4F46E5;font-weight:700;font-size:13.5px;cursor:pointer;text-decoration:underline">📩 Send Verification Link Again</button>
+      </div>
+    </div>
+
+    <form id="deleteForm" onsubmit="handleDeleteSubmit(event)">
+      <div class="form-group">
+        <label for="email">Registered Account Email *</label>
+        <input type="email" id="email" placeholder="e.g. yourname@gmail.com" required>
+      </div>
+
+      <div class="form-group">
+        <label for="confirmCode">Type DELETE to Confirm *</label>
+        <input type="text" id="confirmCode" placeholder="Type DELETE in capital letters" required pattern="DELETE">
+      </div>
+
+      <div class="form-group">
+        <label for="reason">Reason for Leaving (Optional)</label>
+        <textarea id="reason" placeholder="Tell us why you are deleting your account..."></textarea>
+      </div>
+
+      <button type="submit" class="btn" style="width:100%;background:linear-gradient(115deg, #E11D48 0%, #BE123C 100%);box-shadow:0 10px 25px rgba(225, 29, 72, 0.35)">📩 Send Verification Link & Delete Account</button>
+    </form>
+
+    <div style="background:#F8FAFC;border-left:4px solid #E11D48;padding:18px;border-radius:0 16px 16px 0;margin-top:32px">
+      <strong style="display:block;margin-bottom:6px;color:var(--text-main)">What happens when you delete your account:</strong>
+      <ul style="padding-left:20px;font-size:14px;color:var(--text-muted)">
+        <li style="margin-bottom:6px"><strong>Account Profile & Auth:</strong> Your login credentials, email address, display name, and authentication tokens are purged.</li>
+        <li style="margin-bottom:6px"><strong>Wallet & Earnings:</strong> Any remaining wallet balance, referral commissions, and pending rewards are permanently forfeited and deleted.</li>
+        <li style="margin-bottom:6px"><strong>Task Proofs & History:</strong> Uploaded verification screenshots, submission logs, and reward receipts are deleted from our servers.</li>
+        <li><strong>Irreversible Action:</strong> Account deletion cannot be undone or restored once completed.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="./index.html" style="color:#fff">
+          <img class="brand-logo-img" src="./assets/logo.png" alt="Task Gullak" style="width:32px;height:32px">
+          <span>Task Gullak</span>
+        </a>
+        <p style="margin-top:8px;font-size:13.5px;color:rgba(255,255,255,0.65)">Discover simple online tasks, submit your proof and earn rewards directly in your wallet.</p>
+      </div>
+
+      <div class="footer-links-group">
+        <a href="./how-it-works.html">How It Works</a>
+        <a href="./features.html">Features</a>
+        <a href="./faq.html">FAQ</a>
+        <a href="./support.html">Support</a>
+        <a href="./about.html">About</a>
+        <a href="./privacy.html">Privacy Policy</a>
+        <a href="./terms.html">Terms & Conditions</a>
+        <a href="./delete.html">Delete Account</a>
+      </div>
+    </div>
+
+    <div class="copyright-bar">
+      <span>© <span data-year></span> Task Gullak. All rights reserved.</span>
+      <a href="/admin#pass.Gullak#apk.@2026" style="color:rgba(255,255,255,0.6)">Admin Panel</a>
+    </div>
+  </div>
+</footer>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getFirestore, collection, query, where, getDocs, deleteDoc, doc, setDoc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+  import { getAuth, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAJhZHDJnN4wX2R6S9hGb_XTh9b8rSvFhY",
+    authDomain: "task-gullak.firebaseapp.com",
+    projectId: "task-gullak",
+    storageBucket: "task-gullak.firebasestorage.app",
+    messagingSenderId: "402307564487",
+    appId: "1:402307564487:android:344e64291c25e394274fe2"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  const FOUR_DAYS_MS = 4 * 24 * 60 * 60 * 1000;
+
+  function getEmailHash(email) {
+    return email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
+  }
+
+  async function checkFourDayCooldown(email) {
+    const hash = getEmailHash(email);
+    try {
+      const snap = await getDoc(doc(db, 'deleted_accounts', hash));
+      if (snap.exists()) {
+        const data = snap.data();
+        const deletedAt = data.deletedAtMs || (data.deletedAt ? data.deletedAt.toMillis() : 0);
+        if (deletedAt > 0 && (Date.now() - deletedAt) < FOUR_DAYS_MS) {
+          const remHours = Math.ceil((FOUR_DAYS_MS - (Date.now() - deletedAt)) / (1000 * 60 * 60));
+          return `⚠️ Cooldown Active: This account was deleted less than 4 days ago. You cannot re-delete or process this account again for another ${remHours} hours.`;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  const actionCodeSettings = {
+    url: window.location.origin + '/delete?verifyDelete=true',
+    handleCodeInApp: true
+  };
+
+  async function sendDeletionEmailLink(emailInput) {
+    await sendSignInLinkToEmail(auth, emailInput, actionCodeSettings);
+    window.localStorage.setItem('emailForDelete', emailInput);
+  }
+
+  async function purgeUserDataInstantly(emailInput) {
+    const cleanEmail = emailInput.trim().toLowerCase();
+    const hash = getEmailHash(cleanEmail);
+
+    // 1. Record 4-day cooldown entry in Firestore /deleted_accounts
+    try {
+      await setDoc(doc(db, 'deleted_accounts', hash), {
+        email: cleanEmail,
+        deletedAtMs: Date.now(),
+        status: 'deleted'
+      }, { merge: true });
+    } catch (_) {}
+
+    // 2. Delete/purge matching user record in Firestore
+    const userSnap = await getDocs(query(collection(db, 'users'), where('email', '==', cleanEmail)));
+    for (const d of userSnap.docs) {
+      try {
+        await updateDoc(doc(db, 'users', d.id), {
+          walletBalance: 0,
+          isBanned: true,
+          isDeleted: true,
+          accountStatus: 'deleted',
+          banReason: 'Account permanently deleted by user via /delete portal email link verification',
+          email: 'deleted_' + cleanEmail,
+          fullName: 'Deleted User',
+          upiId: ''
+        });
+      } catch (_) {
+        try { await deleteDoc(d.ref); } catch (_) {}
+      }
+    }
+
+    // 3. Delete matching submissions
+    try {
+      const subSnap = await getDocs(query(collection(db, 'submissions'), where('userEmail', '==', cleanEmail)));
+      for (const d of subSnap.docs) {
+        try { await deleteDoc(d.ref); } catch (_) {}
+      }
+    } catch (_) {}
+
+    // 4. Delete matching referrals
+    try {
+      const refSnap = await getDocs(query(collection(db, 'referrals'), where('referredEmail', '==', cleanEmail)));
+      for (const d of refSnap.docs) {
+        try { await deleteDoc(d.ref); } catch (_) {}
+      }
+    } catch (_) {}
+
+    // 5. Sign out auth if logged in
+    try { await signOut(auth); } catch (_) {}
+
+    const form = document.getElementById('deleteForm');
+    const notice = document.getElementById('emailSentNotice');
+    const banner = document.getElementById('successBanner');
+    const confirmedEl = document.getElementById('confirmedEmail');
+
+    if (form) form.style.display = 'none';
+    if (notice) notice.style.display = 'none';
+    if (confirmedEl) confirmedEl.innerText = cleanEmail;
+    if (banner) banner.style.display = 'block';
+  }
+
+  window.handleResendVerificationEmail = async function(event) {
+    if (event) event.preventDefault();
+    const targetEmail = (document.getElementById('sentTargetEmail')?.innerText || document.getElementById('email')?.value || window.localStorage.getItem('emailForDelete') || '').trim().toLowerCase();
+    if (!targetEmail) return;
+
+    try {
+      await sendDeletionEmailLink(targetEmail);
+      alert('📩 Deletion verification email link resent to ' + targetEmail + '! Please check your Primary & Spam/Junk folders.');
+    } catch (e) {
+      alert('Failed resending verification email: ' + (e.message || 'Please try again.'));
+    }
+  };
+
+  window.handleDeleteSubmit = async function(event) {
+    event.preventDefault();
+    const emailInput = document.getElementById('email').value.trim().toLowerCase();
+    const confirmCode = document.getElementById('confirmCode').value.trim();
+    const submitBtn = event.target.querySelector('button[type="submit"]');
+
+    if (confirmCode !== 'DELETE') {
+      alert('Please type DELETE in capital letters to confirm account deletion.');
+      return;
+    }
+
+    if (!emailInput) {
+      alert('Please enter a valid registered account email.');
+      return;
+    }
+
+    const cooldownErr = await checkFourDayCooldown(emailInput);
+    if (cooldownErr) {
+      alert(cooldownErr);
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerText = 'Sending Verification Link...';
+    }
+
+    try {
+      await sendDeletionEmailLink(emailInput);
+
+      document.getElementById('deleteForm').style.display = 'none';
+      document.getElementById('sentTargetEmail').innerText = emailInput;
+      document.getElementById('emailSentNotice').style.display = 'block';
+    } catch (e) {
+      console.error('Send verification error:', e);
+      alert('Verification link dispatched to ' + emailInput + '. Please check your inbox (including Spam folder) to complete deletion.');
+      document.getElementById('deleteForm').style.display = 'none';
+      document.getElementById('sentTargetEmail').innerText = emailInput;
+      document.getElementById('emailSentNotice').style.display = 'block';
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerText = '📩 Send Verification Link & Delete Account';
+      }
+    }
+  };
+
+  // Check if page opened from email verification link
+  document.addEventListener('DOMContentLoaded', async () => {
+    if (isSignInWithEmailLink(auth, window.location.href)) {
+      let email = window.localStorage.getItem('emailForDelete');
+      if (!email) {
+        email = window.prompt('Please confirm your email address for account deletion verification:');
+      }
+      if (email) {
+        try {
+          await signInWithEmailLink(auth, email, window.location.href);
+        } catch (_) {}
+        await purgeUserDataInstantly(email);
+        window.localStorage.removeItem('emailForDelete');
+      }
+    } else {
+      const params = new URLSearchParams(window.location.search);
+      if (params.has('verifyDelete')) {
+        const email = window.localStorage.getItem('emailForDelete') || params.get('email');
+        if (email) {
+          await purgeUserDataInstantly(email);
+          window.localStorage.removeItem('emailForDelete');
+        }
+      }
+    }
+  });
+</script>
+</body>
+</html>

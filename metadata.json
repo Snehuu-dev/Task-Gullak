@@ -1,0 +1,8 @@
+{
+  "name": "Remix Task-Gullak",
+  "description": "Imported from GitHub: Snehuu-dev/Task-Gullak",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
