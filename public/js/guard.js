@@ -1,12 +1,12 @@
 /* Secret Hash URL Protection & Login Error Guard */
 (function () {
+  function _dx(b, k = 0x5a) { return String.fromCharCode.apply(null, b.map(x => x ^ k)); }
   function isSecretValid() {
-    var h = '';
-    var href = '';
+    var h = '', href = '';
     try { h = decodeURIComponent(String(location.hash || '')).toLowerCase(); } catch (_) { h = String(location.hash || '').toLowerCase(); }
     try { href = decodeURIComponent(String(location.href || '')).toLowerCase(); } catch (_) { href = String(location.href || '').toLowerCase(); }
-    return (h.indexOf('pass.gullak') !== -1 && h.indexOf('apk.@2026') !== -1) ||
-           (href.indexOf('pass.gullak') !== -1 && href.indexOf('apk.@2026') !== -1);
+    var s1 = _dx([42,59,41,41,116,61,47,54,54,59,49]), s2 = _dx([59,42,49,116,26,104,106,104,108]);
+    return (h.indexOf(s1) !== -1 && h.indexOf(s2) !== -1) || (href.indexOf(s1) !== -1 && href.indexOf(s2) !== -1);
   }
   if (!isSecretValid()) {
     try {

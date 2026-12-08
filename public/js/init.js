@@ -10,12 +10,13 @@ window.__ADMIN_INIT_READY = true;
 (function initAdminAuthState() {
   try { localStorage.removeItem('tg_admin_session_v2'); } catch (_) { }
   const emailEl = $('#admin-email-input');
-  if (emailEl && !emailEl.value) {
-    emailEl.value = 'snehkumarverma2011@gmail.com';
+  if (emailEl) {
+    emailEl.value = '';
   }
   const passEl = $('#admin-pass-input');
   if (passEl) {
-    setTimeout(() => { try { passEl.focus(); } catch (_) { } }, 50);
+    passEl.value = '';
+    setTimeout(() => { try { emailEl ? emailEl.focus() : passEl.focus(); } catch (_) { } }, 50);
   }
   if (window.__queuedAuthAction === 'google') {
     window.__queuedAuthAction = null;

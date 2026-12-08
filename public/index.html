@@ -6,6 +6,22 @@
   <meta name="description" content="Task Gullak — Complete simple online tasks, earn rewards and track your wallet progress.">
   <meta name="theme-color" content="#6738df">
   <title>Complete Tasks & Earn Money | Task Gullak</title>
+  <script>
+    // Anti-Inspect Protection
+    document.addEventListener('contextmenu', function(e) { e.preventDefault(); });
+    document.addEventListener('keydown', function(e) {
+      if (
+        e.keyCode === 123 ||
+        (e.ctrlKey && e.shiftKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67)) ||
+        (e.ctrlKey && e.keyCode === 85) ||
+        (e.metaKey && e.altKey && (e.keyCode === 73 || e.keyCode === 74 || e.keyCode === 67 || e.keyCode === 85))
+      ) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    });
+  </script>
   <link rel="stylesheet" href="./assets/style.css?v=5">
   <link rel="stylesheet" href="/assets/style.css?v=5">
   <style>
@@ -911,8 +927,8 @@ a {
 }
 
 .faq-item.open .faq-answer {
-  max-height: 220px;
-  padding: 0 24px 20px;
+  max-height: 1000px;
+  padding: 0 24px 24px;
 }
 
 .faq-art-card {
@@ -1739,43 +1755,73 @@ a {
 
     <div class="faq-layout">
       <div class="faq-accordion">
-        <div class="faq-item reveal">
+        <div class="faq-item open reveal">
           <button class="faq-question" type="button">
             <span>Is Task Gullak safe to use?</span>
             <span class="faq-icon-toggle">+</span>
           </button>
           <div class="faq-answer">
-            Yes! Task Gullak prioritizes user data protection, secure wallet payouts, and transparent task guidelines.
+            Yes, Task Gullak is 100% safe, transparent, and secure. We strictly protect your personal information, use Google Firebase Authentication for secure access, and offer transparent, verified task rewards with direct, fast payouts.
           </div>
         </div>
 
         <div class="faq-item reveal delay-1">
           <button class="faq-question" type="button">
-            <span>How do I get rewards?</span>
+            <span>How do I claim a comment and complete a task?</span>
             <span class="faq-icon-toggle">+</span>
           </button>
           <div class="faq-answer">
-            Simply pick any task, carefully follow its instructions, submit required proof, and watch approved rewards hit your wallet!
+            Browse active tasks in the app or website, tap on a task to view the instructions, and tap the comment box to claim your unique assigned review comment. Copy the exact comment text, post it as directed on the target app/platform, take a clear screenshot as proof, and upload it before the 15-minute timer expires.
           </div>
         </div>
 
         <div class="faq-item reveal delay-2">
           <button class="faq-question" type="button">
-            <span>When can I withdraw money?</span>
+            <span>What is the difference between Single User and Bulk User mode?</span>
             <span class="faq-icon-toggle">+</span>
           </button>
           <div class="faq-answer">
-            You can request instant UPI withdrawals as soon as your available wallet balance reaches the minimum ₹100 threshold.
+            Single User Mode is designed for individual users completing tasks on one device with single comment claims and standard task rewards. Bulk User Mode is for verified multi-device executors who apply for higher volume device limits (2 to 50+ devices), receiving dedicated bulk comments and multi-device batch allocation tools.
           </div>
         </div>
 
         <div class="faq-item reveal delay-3">
           <button class="faq-question" type="button">
-            <span>Need more help?</span>
+            <span>How do withdrawals work and what is the minimum payout?</span>
             <span class="faq-icon-toggle">+</span>
           </button>
           <div class="faq-answer">
-            Our 24/7 support team is always ready to assist you. Contact us via the Support page anytime!
+            You can request a direct UPI withdrawal into your bank account or GPay/PhonePe/Paytm VPA as soon as your Task Gullak wallet balance reaches the minimum threshold of ₹100. Withdrawals are processed fast and credited directly to your registered UPI ID.
+          </div>
+        </div>
+
+        <div class="faq-item reveal">
+          <button class="faq-question" type="button">
+            <span>How does the Refer & Earn program work?</span>
+            <span class="faq-icon-toggle">+</span>
+          </button>
+          <div class="faq-answer">
+            Share your unique referral code or link with friends! When a friend registers using your referral code, you earn referral bonuses, daily streak rewards, and lifetime commission on their completed task earnings.
+          </div>
+        </div>
+
+        <div class="faq-item reveal delay-1">
+          <button class="faq-question" type="button">
+            <span>How are screenshot proofs verified and when do I get paid?</span>
+            <span class="faq-icon-toggle">+</span>
+          </button>
+          <div class="faq-answer">
+            Uploaded screenshot proofs are verified using automated AI matching and manual quality review. Once your screenshot matches the assigned comment and task steps, rewards are credited instantly to your Task Gullak wallet.
+          </div>
+        </div>
+
+        <div class="faq-item reveal delay-2">
+          <button class="faq-question" type="button">
+            <span>How can I contact support if I face an issue?</span>
+            <span class="faq-icon-toggle">+</span>
+          </button>
+          <div class="faq-answer">
+            You can reach our support team anytime via the in-app Support Bot, submit a support ticket on the website Support page, or email us at support@taskgullak.app. We respond promptly to resolve any issues.
           </div>
         </div>
       </div>
