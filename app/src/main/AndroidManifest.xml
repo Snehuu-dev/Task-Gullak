@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- REMOVED: SCHEDULE_EXACT_ALARM (the code only uses inexact setAndAllowWhileIdle; the permission is
+         denied by default on Android 14+ and triggers Play review for no benefit). -->
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.MyApplication">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.MyApplication">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Referral Deep Links for taskgullak.space -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="https"
+                    android:host="taskgullak.space" />
+                <data
+                    android:scheme="https"
+                    android:host="www.taskgullak.space" />
+                <data
+                    android:scheme="http"
+                    android:host="taskgullak.space" />
+                <data
+                    android:scheme="http"
+                    android:host="www.taskgullak.space" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="taskgullak"
+                    android:host="refer" />
+            </intent-filter>
+        </activity>
+
+        <!-- Kept as-is: I could not see these two classes. If they only duplicated the notification
+             pull, you can delete them now that WorkManager (TaskGullakSyncWorker) does that job. -->
+        <service
+            android:name=".service.TaskGullakBackgroundSyncService"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false" />
+
+        <service
+            android:name=".service.TaskGullakSyncJobService"
+            android:enabled="true"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".service.TaskGullakFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- FIX: exported="false" (system broadcasts such as BOOT_COMPLETED are still delivered; other apps can
+             no longer spoof ACTION_HANDLE_REMOTE_MESSAGE and inject fake notifications).
+             FIX: no c2dm RECEIVE action - FCM goes to TaskGullakFirebaseMessagingService only. -->
+        <receiver
+            android:name=".service.NotificationReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.taskgullak.app.ACTION_HANDLE_REMOTE_MESSAGE" />
+                <action android:name="com.taskgullak.app.ACTION_PULL_LIVE_UPDATES" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="tg_admin_live_updates" />
+    </application>
+
+</manifest>
