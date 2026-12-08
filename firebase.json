@@ -1,0 +1,105 @@
+{
+  "hosting": {
+    "public": "public",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "cleanUrls": true,
+    "trailingSlash": false,
+    "rewrites": [
+      {
+        "source": "/__/auth/action",
+        "destination": "/auth-action.html"
+      },
+      {
+        "source": "/__/auth/**",
+        "destination": "/auth-action.html"
+      },
+      {
+        "source": "/auth/action",
+        "destination": "/auth-action.html"
+      },
+      {
+        "source": "/auth/**",
+        "destination": "/auth-action.html"
+      },
+      {
+        "source": "/auth",
+        "destination": "/auth-action.html"
+      },
+      {
+        "source": "/delete",
+        "destination": "/delete.html"
+      },
+      {
+        "source": "/support",
+        "destination": "/support.html"
+      },
+      {
+        "source": "/privacy",
+        "destination": "/privacy.html"
+      },
+      {
+        "source": "/terms",
+        "destination": "/terms.html"
+      },
+      {
+        "source": "/admin",
+        "destination": "/404.html"
+      },
+      {
+        "source": "/admin/**",
+        "destination": "/404.html"
+      },
+      {
+        "source": "/admin-panel",
+        "destination": "/404.html"
+      },
+      {
+        "source": "/admin-panel/**",
+        "destination": "/404.html"
+      },
+      {
+        "source": "/about",
+        "destination": "/about.html"
+      },
+      {
+        "source": "/faq",
+        "destination": "/faq.html"
+      },
+      {
+        "source": "/features",
+        "destination": "/features.html"
+      },
+      {
+        "source": "/feedback",
+        "destination": "/feedback.html"
+      },
+      {
+        "source": "/how-it-works",
+        "destination": "/how-it-works.html"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  },
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "ignore": [
+        "node_modules",
+        ".git",
+        "firebase-debug.log",
+        "firebase-debug.*.log"
+      ]
+    }
+  ],
+  "firestore": {
+    "rules": ".firebase_backend/firestore.rules"
+  }
+}

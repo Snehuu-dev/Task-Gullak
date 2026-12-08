@@ -1,0 +1,138 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // ADMIN PANEL ACCESS COMPLETELY DISABLED
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    match /adminLogs/{logId} {
+      allow read, write: if false;
+    }
+
+    match /adminMeta/{metaId} {
+      allow read, write: if false;
+    }
+
+    match /tasks/{taskId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /offers/{offerId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /submissions/{submissionId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /comment_claims/{claimId} {
+      allow read, write: if true;
+    }
+
+    match /bulk_comment_allocations/{allocId} {
+      allow read, write: if true;
+    }
+
+    match /users/{userId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /transactions/{transactionId} {
+      allow read, write: if true;
+    }
+
+    match /broadcasts/{broadcastId} {
+      allow read, write: if true;
+    }
+
+    match /notifications/{notificationId} {
+      allow read, write: if true;
+    }
+
+    match /user_notifications/{notifId} {
+      allow read, write: if true;
+    }
+
+    match /support_tickets/{ticketId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    match /feedbacks/{feedbackId} {
+      allow read, write: if true;
+    }
+
+    match /bulkRequests/{reqId} {
+      allow read, write: if true;
+    }
+
+    match /bulk_mod_requests/{reqId} {
+      allow read, write: if true;
+    }
+
+    match /bulk_task_appeals/{appealId} {
+      allow read, write: if true;
+    }
+
+    match /app_config/{configId} {
+      allow read, write: if true;
+    }
+
+    match /settings/{settingId} {
+      allow read, write: if true;
+    }
+
+    match /referrals/{referralId} {
+      allow read, write: if true;
+    }
+
+    match /referral_commissions/{commissionId} {
+      allow read, write: if true;
+    }
+
+    match /device_accounts/{deviceId} {
+      allow read, write: if true;
+    }
+
+    match /device_locks/{deviceId} {
+      allow read, write: if true;
+    }
+
+    // Global Catch-all
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
