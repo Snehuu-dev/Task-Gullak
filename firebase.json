@@ -47,19 +47,19 @@
       },
       {
         "source": "/admin",
-        "destination": "/404.html"
+        "destination": "/admin/index.html"
       },
       {
         "source": "/admin/**",
-        "destination": "/404.html"
+        "destination": "/admin/index.html"
       },
       {
         "source": "/admin-panel",
-        "destination": "/404.html"
+        "destination": "/admin/index.html"
       },
       {
         "source": "/admin-panel/**",
-        "destination": "/404.html"
+        "destination": "/admin/index.html"
       },
       {
         "source": "/about",

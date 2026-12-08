@@ -1,0 +1,28 @@
+Task Gullak - Test Mode + Notification fix
+
+ADMIN PANEL  (index.html  -> replace your admin-panel/index.html)
+1. Test Mode testers: koi purana / pre-filled user nahi dikhta. Naya task = tester list KHALI.
+   Gmail / User ID / naam ke 2+ letters likho -> sirf matching users aate hain -> tap karke add karo (multiple).
+   Comma se bahut saare Gmail/ID ek saath paste bhi kar sakte ho. "Clear all" button bhi hai.
+2. Test task active karne par notification SIRF selected testers ko jaati hai.
+3. "Go live" dabane par notification har baar jaati hai.
+4. Notification delete = admin + user side dono se delete (broadcasts, notifications, users/<id>/notifications).
+5. Task delete / archive karne par uski "New task" notifications bhi delete.
+
+ANDROID APP (copy files to same paths, then Build > Build APK)
+- data/model/TaskGullakModels.kt          : notification timer (expiresAtMillis / durationMinutes) support
+- data/repository/TaskGullakRepository.kt : timer padhta hai, expire hui notification hata deta hai
+- service/TaskGullakSyncJobService.kt, TaskGullakBackgroundSyncService.kt, TaskGullakSyncWorker.kt : timer field pass
+- util/TaskGullakNotificationHelper.kt    : delete/expire hone par local copy + status-bar notification hatata hai
+- ui/screens/NotificationsScreen.kt       : har 5 sec timer check; deleted/expired notification turant gayab
+- ui/screens/HomeScreen.kt                : expired notification filter
+
+UPDATE 2 (admin panel only)
+- Test Mode: Normal Test + Bulk Test can now be ticked together (task mode "Both").
+- Test Mode: tester list is always empty until you add users yourself (also not carried over with "Keep adding after save").
+- All admin panel messages / notifications / hints are now in English.
+
+UPDATE 3 (Maintenance testers)
+- App: testers added in Admin Panel > Maintenance now really skip the maintenance screen (the app ignored them before).
+  Files: TaskGullakModels.kt, TaskGullakRepository.kt, HomeScreen.kt
+- Admin: one row per tester (no duplicate rows), "Clear all" button, duplicate add blocked.
