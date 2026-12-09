@@ -599,16 +599,27 @@ internal fun BulkTaskSubmissionFormPanel(
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    // real reserved comments only (they are loaded from Firestore by the caller); never made-up / shared ones
-    val effectiveAllocations: List<BulkCommentAllocation>? = activeAllocations?.takeIf { it.isNotEmpty() }
+    // Filtered strictly by task.id and sorted by deviceIndex (Comment 1, Comment 2...)
+    val effectiveAllocations: List<BulkCommentAllocation>? = remember(activeAllocations, task.id) {
+        activeAllocations
+            ?.filter { it.offerId.isBlank() || it.offerId == task.id }
+            ?.sortedBy { it.deviceIndex }
+            ?.takeIf { it.isNotEmpty() }
+    }
 
-    var localAllocations by remember(effectiveAllocations) { mutableStateOf(effectiveAllocations) }
+    var localAllocations by remember(effectiveAllocations, task.id) { mutableStateOf(effectiveAllocations) }
     val currentAllocations: List<BulkCommentAllocation>? = localAllocations ?: effectiveAllocations
 
-    var dropdownExpanded by remember { mutableStateOf(false) }
-    var selectedReserveCount by remember { mutableIntStateOf(1) }
-    var currentDeviceIdx by remember(currentAllocations) {
+    var dropdownExpanded by remember(task.id) { mutableStateOf(false) }
+    var selectedReserveCount by remember(task.id) { mutableIntStateOf(1) }
+    var currentDeviceIdx by remember(task.id) {
         mutableIntStateOf(currentAllocations?.firstOrNull()?.deviceIndex ?: 1)
+    }
+    LaunchedEffect(currentAllocations) {
+        val list = currentAllocations.orEmpty()
+        if (list.isNotEmpty() && list.none { it.deviceIndex == currentDeviceIdx }) {
+            currentDeviceIdx = list.first().deviceIndex
+        }
     }
     val currentAlloc = currentAllocations?.firstOrNull { it.deviceIndex == currentDeviceIdx } ?: currentAllocations?.firstOrNull()
     var deviceScreenshots by remember { mutableStateOf(mapOf<Int, String>()) }
@@ -1028,22 +1039,26 @@ internal fun BulkTaskSubmissionFormPanel(
                         }
                     }
 
-                    var isReturningComment by remember { mutableStateOf(false) }
+                    var isReturningComment by remember(activeValidAlloc.id, activeValidAlloc.deviceIndex, activeValidAlloc.commentId) { mutableStateOf(false) }
                     Button(
                         onClick = {
-                            if (activeValidAlloc != null) {
-                                isReturningComment = true
-                                onReturnBulkComment(activeValidAlloc) { success, msg ->
-                                    isReturningComment = false
-                                    if (success) {
-                                        val updated = (currentAllocations ?: emptyList()).filter {
-                                            it.id != activeValidAlloc.id && it.deviceIndex != activeValidAlloc.deviceIndex
-                                        }
-                                        localAllocations = updated.ifEmpty { null }
-                                        Toast.makeText(context, "Comment returned to pool", Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        Toast.makeText(context, msg ?: "Failed to return comment", Toast.LENGTH_SHORT).show()
+                            val targetAlloc = activeValidAlloc
+                            isReturningComment = true
+                            onReturnBulkComment(targetAlloc) { success, msg ->
+                                isReturningComment = false
+                                if (success) {
+                                    val updated = (currentAllocations ?: emptyList()).filterNot { item ->
+                                        (targetAlloc.id.isNotBlank() && item.id == targetAlloc.id) ||
+                                        (targetAlloc.commentId.isNotBlank() && item.commentId == targetAlloc.commentId) ||
+                                        (item.deviceIndex == targetAlloc.deviceIndex)
+                                    }.sortedBy { it.deviceIndex }
+                                    localAllocations = updated.ifEmpty { null }
+                                    if (updated.isNotEmpty()) {
+                                        currentDeviceIdx = updated.first().deviceIndex
                                     }
+                                    Toast.makeText(context, "Comment returned to pool", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, msg ?: "Failed to return comment", Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },

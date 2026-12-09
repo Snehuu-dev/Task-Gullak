@@ -701,12 +701,13 @@ internal fun OffersTabShellContent(
 
     LaunchedEffect(activeTaskForProof?.id, userProfile?.userId) {
         val taskId = activeTaskForProof?.id
-        val uid = userProfile?.userId.orEmpty()
+        activeAllocations = null
+        val uid = userProfile?.userId.orEmpty().ifBlank {
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+        }
         if (!taskId.isNullOrBlank() && uid.isNotBlank()) {
             repository.observeBulkAllocations(taskId, uid).collect { allocs ->
-                if (allocs.isNotEmpty()) {
-                    activeAllocations = allocs
-                }
+                activeAllocations = allocs.sortedBy { it.deviceIndex }.ifEmpty { null }
             }
         }
     }
@@ -752,7 +753,7 @@ internal fun OffersTabShellContent(
             if (isDraftOrArchived) return@filter false
 
             val taskSubmissions = submissions.filter { sub ->
-                (sub.taskId == task.id || sub.taskTitle.startsWith(task.title, ignoreCase = true)) &&
+                sub.taskId == task.id &&
                 sub.status.lowercase() in listOf("pending", "submitted", "in_review", "under_review", "approved", "verified", "completed")
             }
 
@@ -1101,9 +1102,9 @@ internal fun OffersTabShellContent(
                 val appDisplayTitle = task.appName.ifBlank { task.title }
 
                 // Check user's submission status for this specific project/task
-                val taskSubmissions = remember(submissions, task.id, task.title) {
+                val taskSubmissions = remember(submissions, task.id) {
                     submissions.filter {
-                        it.taskId == task.id || it.taskTitle.equals(task.title, ignoreCase = true)
+                        it.taskId == task.id
                     }
                 }
                 val isCompletedForUser = remember(taskSubmissions) {
@@ -1677,9 +1678,9 @@ internal fun OffersTabShellContent(
             val claimedComment = claimedCommentsMap[currentTask.id]
             val activeTaskComment = claimedComment?.commentText ?: ""
 
-            val taskSubmissions = remember(submissions, currentTask.id, currentTask.title) {
+            val taskSubmissions = remember(submissions, currentTask.id) {
                 submissions.filter {
-                    it.taskId == currentTask.id || it.taskTitle.equals(currentTask.title, ignoreCase = true)
+                    it.taskId == currentTask.id
                 }
             }
             val isPendingReview = remember(taskSubmissions) {
@@ -1733,7 +1734,11 @@ internal fun OffersTabShellContent(
                 onReturnBulkComment = { alloc: com.taskgullak.app.data.model.BulkCommentAllocation, onComplete: (Boolean, String?) -> Unit ->
                     onReturnBulkComment(alloc, currentTask) { ok, msg ->
                         if (ok) {
-                            val updated = activeAllocations?.filter { it.id != alloc.id && it.deviceIndex != alloc.deviceIndex }
+                            val updated = activeAllocations?.filterNot {
+                                (alloc.id.isNotBlank() && it.id == alloc.id) ||
+                                (alloc.commentId.isNotBlank() && it.commentId == alloc.commentId) ||
+                                it.deviceIndex == alloc.deviceIndex
+                            }?.sortedBy { it.deviceIndex }
                             activeAllocations = updated?.ifEmpty { null }
                             onComplete(true, null)
                         } else {
@@ -1768,7 +1773,7 @@ internal fun OffersTabShellContent(
                     }
                     onCopyStartTimer()
                 },
-                onDismiss = { activeTaskForProof = null },
+                onDismiss = { activeTaskForProof = null; activeAllocations = null },
                 onSubmit = { proofMsg, screenshotB64 ->
                     val submittedTask = currentTask
                     val cComment = claimedComment

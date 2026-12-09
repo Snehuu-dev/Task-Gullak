@@ -213,10 +213,11 @@ class TaskCommentClaimRepository(
                 finalNoCommentsLeft = true
                 finalWaitingQueue = emptyList()
             } else {
-                finalStatus = if (currentStatus.isNotBlank()) currentStatus else "active"
-                finalActive = currentActive
+                val shouldAutoUnpause = availableStrings.isNotEmpty() && currentStatus.equals("paused", ignoreCase = true) && !isForce
+                finalStatus = if (shouldAutoUnpause) "active" else if (currentStatus.isNotBlank()) currentStatus else "active"
+                finalActive = if (shouldAutoUnpause) true else currentActive
                 finalForcePaused = false
-                finalPauseMode = if (pauseMode.isNotBlank()) pauseMode else "normal"
+                finalPauseMode = if (shouldAutoUnpause) "" else if (pauseMode.isNotBlank()) pauseMode else "normal"
                 finalNoCommentsLeft = availableStrings.isEmpty() && !timerRunning
                 finalWaitingQueue = waitingQueue
             }

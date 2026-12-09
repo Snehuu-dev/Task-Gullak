@@ -1959,17 +1959,29 @@ class TaskGullakRepository(
 
     fun observeBulkAllocations(offerId: String, explicitUserId: String? = null): Flow<List<BulkCommentAllocation>> {
         val uid = requireUserId(explicitUserId)
-        if (uid.isBlank()) return kotlinx.coroutines.flow.flowOf(emptyList())
+        if (uid.isBlank() || offerId.isBlank()) return kotlinx.coroutines.flow.flowOf(emptyList())
+        val variants = com.taskgullak.app.data.model.buildUserIdVariants(uid).toList()
         return db.collection("bulk_comment_allocations")
-            .whereEqualTo("userId", uid)
             .whereEqualTo("offerId", offerId)
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    val alloc = doc.toObject(BulkCommentAllocation::class.java)?.copy(id = doc.id)
-                    val st = (doc.getString("status") ?: alloc?.status).orEmpty().lowercase()
-                    if (alloc != null && st != "submitted" && st != "returned") alloc else null
-                }
+                    val docUid = doc.getString("userId").orEmpty()
+                    if (docUid !in variants) return@mapNotNull null
+                    val st = doc.getString("status").orEmpty().ifBlank { "taken" }.lowercase()
+                    if (st == "submitted" || st == "returned" || st == "released" || st == "cancelled") return@mapNotNull null
+                    BulkCommentAllocation(
+                        id = doc.id,
+                        userId = docUid,
+                        offerId = doc.getString("offerId").orEmpty().ifBlank { offerId },
+                        commentId = doc.getString("commentId").orEmpty(),
+                        commentText = doc.getString("commentText").orEmpty(),
+                        deviceIndex = (doc.getLong("deviceIndex") ?: 1L).toInt(),
+                        status = st,
+                        takenAt = doc.getTimestamp("takenAt") ?: doc.getTimestamp("allocatedAt"),
+                        returnedAt = doc.getTimestamp("returnedAt")
+                    )
+                }.sortedBy { it.deviceIndex }
             }
             .catch { emit(emptyList()) }
     }
@@ -1977,13 +1989,26 @@ class TaskGullakRepository(
     fun observeAllUserBulkAllocations(explicitUserId: String? = null): Flow<List<BulkCommentAllocation>> {
         val uid = requireUserId(explicitUserId)
         if (uid.isBlank()) return kotlinx.coroutines.flow.flowOf(emptyList())
+        val variants = com.taskgullak.app.data.model.buildUserIdVariants(uid).take(10)
         return db.collection("bulk_comment_allocations")
-            .whereEqualTo("userId", uid)
+            .whereIn("userId", variants.ifEmpty { listOf(uid) })
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
-                    doc.toObject(BulkCommentAllocation::class.java)?.copy(id = doc.id)
-                }
+                    val st = doc.getString("status").orEmpty().ifBlank { "taken" }.lowercase()
+                    if (st == "submitted" || st == "returned" || st == "released" || st == "cancelled") return@mapNotNull null
+                    BulkCommentAllocation(
+                        id = doc.id,
+                        userId = doc.getString("userId").orEmpty(),
+                        offerId = doc.getString("offerId").orEmpty(),
+                        commentId = doc.getString("commentId").orEmpty(),
+                        commentText = doc.getString("commentText").orEmpty(),
+                        deviceIndex = (doc.getLong("deviceIndex") ?: 1L).toInt(),
+                        status = st,
+                        takenAt = doc.getTimestamp("takenAt") ?: doc.getTimestamp("allocatedAt"),
+                        returnedAt = doc.getTimestamp("returnedAt")
+                    )
+                }.sortedBy { it.deviceIndex }
             }
             .catch { emit(emptyList()) }
     }
@@ -2049,6 +2074,8 @@ class TaskGullakRepository(
 
         try {
             db.runTransaction { tx ->
+                allocatedComments.clear()
+                allocatedIds.clear()
                 val snap = tx.get(taskDocRef)
                 if (!snap.exists()) throw IllegalStateException("Task does not exist")
                 val totalQty = ((snap.get("totalQuantity") as? Number) ?: (snap.get("total_quantity") as? Number))?.toInt() ?: task.totalQuantity
@@ -2155,32 +2182,11 @@ class TaskGullakRepository(
         if (uid.isBlank()) throw IllegalStateException("User not logged in")
         val variants = com.taskgullak.app.data.model.buildUserIdVariants(uid)
 
-        // 1. Delete allocation document from bulk_comment_allocations
-        if (allocation.id.isNotBlank() && !allocation.id.startsWith("alloc_")) {
-            runCatching {
-                db.collection("bulk_comment_allocations").document(allocation.id).delete().await()
-            }
-        }
-        runCatching {
-            val docs = db.collection("bulk_comment_allocations")
-                .whereEqualTo("userId", uid)
-                .whereEqualTo("offerId", task.id)
-                .get().await()
-            for (doc in docs.documents) {
-                val cId = doc.getString("commentId").orEmpty()
-                val cTxt = doc.getString("commentText").orEmpty()
-                if ((allocation.commentId.isNotBlank() && cId == allocation.commentId) ||
-                    (allocation.commentText.isNotBlank() && cTxt.trim().equals(allocation.commentText.trim(), ignoreCase = true))
-                ) {
-                    doc.reference.delete().await()
-                }
-            }
-        }
-
-        // 2. Transactionally return comment to available pool in Firestore
+        // 1. Transactionally return ONLY the selected comment to available pool in Firestore first
         val taskDocRef = db.collection("tasks").document(task.id)
         val offerDocRef = db.collection("offers").document(task.id)
         val nowMs = System.currentTimeMillis()
+        var releasedCommentId = allocation.commentId
 
         db.runTransaction { tx ->
             val snap = tx.get(taskDocRef)
@@ -2209,6 +2215,7 @@ class TaskGullakRepository(
             }
 
             if (matchIdx >= 0) {
+                releasedCommentId = items[matchIdx].id
                 items[matchIdx] = items[matchIdx].copy(
                     status = "available",
                     assignedUser = "",
@@ -2233,6 +2240,34 @@ class TaskGullakRepository(
             try { tx.update(offerDocRef, patch) } catch (_: Exception) {}
             true
         }.await()
+
+        // 2. Delete ONLY the returned allocation document from bulk_comment_allocations
+        if (allocation.id.isNotBlank() && !allocation.id.startsWith("alloc_")) {
+            runCatching {
+                db.collection("bulk_comment_allocations").document(allocation.id).delete().await()
+            }
+        }
+        runCatching {
+            val docs = db.collection("bulk_comment_allocations")
+                .whereEqualTo("offerId", task.id)
+                .get().await()
+            var deletedMatchingSlot = false
+            for (doc in docs.documents) {
+                val docUid = doc.getString("userId").orEmpty()
+                if (docUid !in variants) continue
+                val cId = doc.getString("commentId").orEmpty()
+                val cTxt = doc.getString("commentText").orEmpty()
+                val devIdx = (doc.getLong("deviceIndex") ?: -1L).toInt()
+                val matchesById = (doc.id == allocation.id) || (releasedCommentId.isNotBlank() && cId == releasedCommentId)
+                val matchesBySlotAndText = !deletedMatchingSlot &&
+                    releasedCommentId.isBlank() &&
+                    (devIdx == allocation.deviceIndex || cTxt.trim().equals(allocation.commentText.trim(), ignoreCase = true))
+                if (matchesById || matchesBySlotAndText) {
+                    deletedMatchingSlot = true
+                    doc.reference.delete().await()
+                }
+            }
+        }
     }
 
     suspend fun submitBulkTaskProofs(
