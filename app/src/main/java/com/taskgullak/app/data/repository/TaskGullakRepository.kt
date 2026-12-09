@@ -884,17 +884,34 @@ class TaskGullakRepository(
                             ?: (data["targetUser"] as? String)
                             ?: (data["userId"] as? String)
                             ?: "all"
+                        val blocked = (data["blockedUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
+                        val excluded = (data["excludedUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
+                        val allowed = (data["allowedUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
+                        val testerIds = (data["testerUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
+                        val testerMails = (data["testerEmails"] as? List<*>)?.mapNotNull { it?.toString()?.trim()?.lowercase() }.orEmpty()
+                        val testerOnly = (data["testerOnly"] as? Boolean) ?: (data["isTestMode"] as? Boolean) ?: (data["testNotice"] as? Boolean) ?: false
+                        val excludeBulk = (data["excludeBulkUsers"] as? Boolean) ?: (data["excludeBulk"] as? Boolean) ?: false
+                        val tId = (data["taskId"] as? String)?.ifBlank { null } ?: (data["offerId"] as? String)?.ifBlank { "" }.orEmpty()
+
                         BroadcastNotification(
                             id = (data["id"] as? String)?.ifBlank { null } ?: doc.id,
                             title = (data["title"] as? String) ?: "",
                             message = (data["message"] as? String) ?: (data["body"] as? String) ?: (data["description"] as? String) ?: "",
                             type = (data["type"] as? String) ?: "broadcast",
                             targetUserId = target,
+                            blockedUserIds = blocked,
+                            excludedUserIds = excluded,
+                            allowedUserIds = allowed,
+                            testerUserIds = testerIds,
+                            testerEmails = testerMails,
+                            testerOnly = testerOnly,
+                            excludeBulkUsers = excludeBulk,
+                            taskId = tId,
                             active = true,
                             durationMinutes = com.taskgullak.app.data.model.parseBroadcastDurationMinutes(data),
                             expiresAtMillis = com.taskgullak.app.data.model.parseBroadcastExpiresAtMillis(data),
                             createdAt = doc.getTimestamp("createdAt"),
-                            testNotice = (data["testNotice"] as? Boolean) ?: false
+                            testNotice = testerOnly
                         )
                     } else null
                 } else null
@@ -942,13 +959,17 @@ class TaskGullakRepository(
             kotlinx.coroutines.flow.flowOf(emptyList())
         }
 
+        val isUserBulkActive = appContext?.let { com.taskgullak.app.util.TaskGullakNotificationHelper.isBulkModeOn(it) } ?: false
         return combine(broadcastsFlow, notificationsFlow, userNotifsFlow, topLevelUserNotifsFlow) { list1, list2, list3, list4 ->
             (list1 + list2 + list3 + list4)
                 .filter { notif ->
-                    val target = notif.targetUserId.trim()
-                    notif.active && !notif.isExpired() && (target == "all" || target.isBlank() || target == uid)
+                    notif.active &&
+                    !notif.isExpired() &&
+                    (appContext == null || com.taskgullak.app.util.TaskGullakNotificationHelper.isBroadcastAllowedForUser(appContext, notif, isUserBulkActive))
                 }
-                .distinctBy { it.id }
+                .distinctBy { notif ->
+                    if (notif.type == "new_task" && notif.taskId.isNotBlank()) "task_live_${notif.taskId}" else notif.id
+                }
                 .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
         }.catch { error ->
             Log.w("TaskGullakRepository", "Active broadcasts combine read note: ${error.message}")
@@ -1706,7 +1727,7 @@ class TaskGullakRepository(
             val referredBy = userSnap.getString("referredByCode").orEmpty()
             val bonusEarned = (userSnap.getLong("totalReferralBonusEarned") ?: 0L).toDouble()
             val lifetimeEarned = (userSnap.getLong("totalLifetimeCommissionEarned") ?: userSnap.getLong("referralCommissionEarned") ?: 0L).toDouble()
-            val link = "https://taskgullak.space/?ref=$myCode"
+            val link = "${com.taskgullak.app.data.remote.FirebaseEmailDispatchService.REFERRAL_DOMAIN_BASE}$myCode"
 
             // Map total commission transactions by referred friend name/email/ID
             val commsMap = mutableMapOf<String, Double>()
@@ -2035,85 +2056,45 @@ class TaskGullakRepository(
                 val currentRem = ((snap.get("remainingQuantity") as? Number) ?: (snap.get("remaining_quantity") as? Number))?.toInt() ?: (totalQty - usedQty)
 
                 val nowMs = System.currentTimeMillis()
-                val appTitle = snap.getString("title").orEmpty().ifBlank { snap.getString("appName").orEmpty() }
-                val appId = snap.getString("appId").orEmpty()
+                val durationMins = snap.getLong("durationMinutes") ?: 15L
+                val durationMs = durationMins * 60_000L
 
-                val rawItems = (snap.get("commentItems") as? List<*>)?.mapNotNull { item ->
-                    val map = item as? Map<*, *> ?: return@mapNotNull null
-                    TaskCommentItem(
-                        id = map["id"]?.toString().orEmpty(),
-                        appTitle = map["appTitle"]?.toString().orEmpty().ifBlank { appTitle },
-                        appId = map["appId"]?.toString().orEmpty().ifBlank { appId },
-                        taskId = task.id,
-                        commentText = map["commentText"]?.toString().orEmpty(),
-                        language = map["language"]?.toString().orEmpty().ifBlank { "English" },
-                        status = map["status"]?.toString().orEmpty().ifBlank { "available" },
-                        assignedUser = map["assignedUser"]?.toString().orEmpty(),
-                        claimedAtMillis = (map["claimedAtMillis"] as? Number)?.toLong() ?: 0L,
-                        claimExpiresAtMillis = (map["claimExpiresAtMillis"] as? Number)?.toLong() ?: 0L,
-                        submittedAtMillis = (map["submittedAtMillis"] as? Number)?.toLong() ?: 0L,
-                        updatedAtMillis = (map["updatedAtMillis"] as? Number)?.toLong() ?: nowMs
-                    )
-                }.orEmpty().toMutableList()
+                val rawItems = TaskCommentClaimRepository.parseCommentItemsFromSnap(snap, task.id, nowMs)
+                val rawWaitingQueue = TaskCommentClaimRepository.parseWaitingQueueFromSnap(snap)
 
-                // Task that only has plain comment texts: build the comment items first, so every comment can be locked to ONE user
-                if (rawItems.isEmpty()) {
-                    val plainTexts = (snap.get("comments") as? List<*>)
-                        ?.mapNotNull { it?.toString()?.trim()?.takeIf { t -> t.isNotEmpty() } }
-                        .orEmpty()
-                    plainTexts.forEachIndexed { idx, text ->
-                        rawItems.add(
-                            TaskCommentItem(
-                                id = "item_${task.id}_$idx", appTitle = appTitle, appId = appId, taskId = task.id,
-                                commentText = text, language = "English", status = "available", assignedUser = "",
-                                claimedAtMillis = 0L, claimExpiresAtMillis = 0L, submittedAtMillis = 0L, updatedAtMillis = nowMs
-                            )
-                        )
-                    }
-                }
+                // 1. Run Lazy Expiry & Auto-Pass inside Transaction
+                val (items, waitingQueue, _) = TaskCommentClaimRepository.runLazyExpiryAndAutoPass(rawItems, rawWaitingQueue, nowMs, durationMs)
 
-                // ONE comment = ONE user (normal and bulk): only really free comments, never a text somebody else already holds.
-                // No shared / generic fallback comment any more - if nothing is free the user is told so.
-                val pickedIndices = pickFreeCommentIndices(rawItems, nowMs, minOf(safeCount, currentRem.coerceAtLeast(0)))
+                // 2. Filter available comments (status == "available")
+                val pickedIndices = pickFreeCommentIndices(items, nowMs, minOf(safeCount, currentRem.coerceAtLeast(0)))
                 if (pickedIndices.isEmpty()) {
-                    throw IllegalStateException("No more comments left")
+                    throw IllegalStateException("No comments available right now")
                 }
                 val allocableCount = pickedIndices.size
 
                 for (idx in pickedIndices) {
-                    val orig = rawItems[idx]
+                    val orig = items[idx]
                     val updated = orig.copy(
-                        status = "taken",
+                        status = "reserved_bulk",
                         assignedUser = uid,
+                        assignedMode = "bulk",
                         claimedAtMillis = nowMs,
                         claimExpiresAtMillis = 0L, // Bulk: no timer
                         updatedAtMillis = nowMs
                     )
-                    rawItems[idx] = updated
+                    items[idx] = updated
                     allocatedComments.add(updated.commentText)
                     allocatedIds.add(updated.id)
                 }
 
-                val actualDeduction = allocableCount.coerceAtLeast(1)
-                val newUsed = usedQty + actualDeduction
-                val newRem = (totalQty - newUsed).coerceAtLeast(0)
-                val isExhausted = newRem == 0
-                val newStatus = if (isExhausted) "paused" else (snap.getString("status") ?: "active")
-                val newActive = if (isExhausted) false else (snap.getBoolean("active") ?: true)
-
-                val availableStrings = rawItems.filter { it.isAvailableForPool(nowMs) }.map { it.commentText }
-
-                val patch = mutableMapOf<String, Any>(
-                    "commentItems" to rawItems.map { it.toFirestoreMap() },
-                    "comments" to availableStrings,
-                    "usedQuantity" to newUsed,
-                    "used_quantity" to newUsed,
-                    "remainingQuantity" to newRem,
-                    "remaining_quantity" to newRem,
-                    "status" to newStatus,
-                    "active" to newActive,
-                    "isActive" to newActive,
-                    "updatedAt" to FieldValue.serverTimestamp()
+                val patch = TaskCommentClaimRepository.buildTaskUpdatePatch(
+                    items = items,
+                    waitingQueue = waitingQueue,
+                    currentStatus = snap.getString("status") ?: "active",
+                    currentActive = snap.getBoolean("active") ?: true,
+                    forcePaused = snap.getBoolean("forcePaused") == true || snap.getString("pauseMode")?.equals("force", ignoreCase = true) == true,
+                    pauseMode = snap.getString("pauseMode").orEmpty(),
+                    nowMs = nowMs
                 )
                 tx.update(taskDocRef, patch)
                 try { tx.update(offerDocRef, patch) } catch (ignored: Exception) {}
@@ -2172,11 +2153,27 @@ class TaskGullakRepository(
     ): Result<Unit> = runCatching {
         val uid = runCatching { requireUserId(explicitUserId) }.getOrDefault(explicitUserId.orEmpty())
         if (uid.isBlank()) throw IllegalStateException("User not logged in")
+        val variants = com.taskgullak.app.data.model.buildUserIdVariants(uid)
 
         // 1. Delete allocation document from bulk_comment_allocations
         if (allocation.id.isNotBlank() && !allocation.id.startsWith("alloc_")) {
             runCatching {
                 db.collection("bulk_comment_allocations").document(allocation.id).delete().await()
+            }
+        }
+        runCatching {
+            val docs = db.collection("bulk_comment_allocations")
+                .whereEqualTo("userId", uid)
+                .whereEqualTo("offerId", task.id)
+                .get().await()
+            for (doc in docs.documents) {
+                val cId = doc.getString("commentId").orEmpty()
+                val cTxt = doc.getString("commentText").orEmpty()
+                if ((allocation.commentId.isNotBlank() && cId == allocation.commentId) ||
+                    (allocation.commentText.isNotBlank() && cTxt.trim().equals(allocation.commentText.trim(), ignoreCase = true))
+                ) {
+                    doc.reference.delete().await()
+                }
             }
         }
 
@@ -2189,64 +2186,47 @@ class TaskGullakRepository(
             val snap = tx.get(taskDocRef)
             if (!snap.exists()) return@runTransaction true
 
-            val totalQty = ((snap.get("totalQuantity") as? Number) ?: (snap.get("total_quantity") as? Number))?.toInt() ?: task.totalQuantity
-            val usedQty = ((snap.get("usedQuantity") as? Number) ?: (snap.get("used_quantity") as? Number))?.toInt()?.coerceAtLeast(0) ?: task.usedQuantity
+            val durationMins = snap.getLong("durationMinutes") ?: 15L
+            val durationMs = durationMins * 60_000L
 
-            val rawItems = (snap.get("commentItems") as? List<*>)?.mapNotNull { item ->
-                val map = item as? Map<*, *> ?: return@mapNotNull null
-                TaskCommentItem(
-                    id = map["id"]?.toString().orEmpty(),
-                    appTitle = map["appTitle"]?.toString().orEmpty(),
-                    appId = map["appId"]?.toString().orEmpty(),
-                    taskId = task.id,
-                    commentText = map["commentText"]?.toString().orEmpty(),
-                    language = map["language"]?.toString().orEmpty().ifBlank { "English" },
-                    status = map["status"]?.toString().orEmpty().ifBlank { "available" },
-                    assignedUser = map["assignedUser"]?.toString().orEmpty(),
-                    claimedAtMillis = (map["claimedAtMillis"] as? Number)?.toLong() ?: 0L,
-                    claimExpiresAtMillis = (map["claimExpiresAtMillis"] as? Number)?.toLong() ?: 0L,
-                    submittedAtMillis = (map["submittedAtMillis"] as? Number)?.toLong() ?: 0L,
-                    updatedAtMillis = (map["updatedAtMillis"] as? Number)?.toLong() ?: nowMs
-                )
-            }.orEmpty().toMutableList()
+            val rawItems = TaskCommentClaimRepository.parseCommentItemsFromSnap(snap, task.id, nowMs)
+            val rawWaitingQueue = TaskCommentClaimRepository.parseWaitingQueueFromSnap(snap)
 
-            // Find matching comment in commentItems and set back to available
+            val (items, waitingQueue, _) = TaskCommentClaimRepository.runLazyExpiryAndAutoPass(rawItems, rawWaitingQueue, nowMs, durationMs)
+
             val notSubmitted = { c: TaskCommentItem -> !c.status.equals("submitted", ignoreCase = true) && c.submittedAtMillis == 0L }
             var matchIdx = -1
             if (allocation.commentId.isNotBlank()) {
-                matchIdx = rawItems.indexOfFirst { it.id == allocation.commentId && it.assignedUser == uid && notSubmitted(it) }
+                matchIdx = items.indexOfFirst { it.id == allocation.commentId && it.assignedUser in variants && notSubmitted(it) }
             }
             if (matchIdx < 0) {
-                matchIdx = rawItems.indexOfFirst {
-                    it.commentText.equals(allocation.commentText, ignoreCase = true) && it.assignedUser == uid && notSubmitted(it)
+                matchIdx = items.indexOfLast {
+                    it.commentText.trim().equals(allocation.commentText.trim(), ignoreCase = true) &&
+                    (it.status.equals("reserved_bulk", ignoreCase = true) || it.status.equals("taken", ignoreCase = true)) &&
+                    it.assignedUser in variants &&
+                    notSubmitted(it)
                 }
             }
 
-            if (matchIdx != -1) {
-                rawItems[matchIdx] = rawItems[matchIdx].copy(
+            if (matchIdx >= 0) {
+                items[matchIdx] = items[matchIdx].copy(
                     status = "available",
                     assignedUser = "",
+                    assignedMode = "",
                     claimedAtMillis = 0L,
                     claimExpiresAtMillis = 0L,
                     updatedAtMillis = nowMs
                 )
             }
 
-            val newUsed = (usedQty - 1).coerceAtLeast(0)
-            val newRem = (totalQty - newUsed).coerceAtLeast(0)
-            val availableStrings = rawItems.filter { it.isAvailableForPool(nowMs) }.map { it.commentText }
-
-            val patch = mapOf<String, Any>(
-                "commentItems" to rawItems.map { it.toFirestoreMap() },
-                "comments" to availableStrings,
-                "usedQuantity" to newUsed,
-                "used_quantity" to newUsed,
-                "remainingQuantity" to newRem,
-                "remaining_quantity" to newRem,
-                "status" to "active",
-                "active" to true,
-                "isActive" to true,
-                "updatedAt" to FieldValue.serverTimestamp()
+            val patch = TaskCommentClaimRepository.buildTaskUpdatePatch(
+                items = items,
+                waitingQueue = waitingQueue,
+                currentStatus = snap.getString("status") ?: "active",
+                currentActive = snap.getBoolean("active") ?: true,
+                forcePaused = snap.getBoolean("forcePaused") == true || snap.getString("pauseMode")?.equals("force", ignoreCase = true) == true,
+                pauseMode = snap.getString("pauseMode").orEmpty(),
+                nowMs = nowMs
             )
 
             tx.update(taskDocRef, patch)
@@ -2317,32 +2297,44 @@ class TaskGullakRepository(
             // lock the submitted comments for ever (status "submitted") so nobody else can get them and the Admin Panel shows them as Completed
             runCatching {
                 val taskRef = db.collection("tasks").document(task.id)
+                val offerRef = db.collection("offers").document(task.id)
                 db.runTransaction { tx ->
                     val snap = tx.get(taskRef)
                     if (!snap.exists()) return@runTransaction false
                     val nowMs = System.currentTimeMillis()
-                    val items = (snap.get("commentItems") as? List<*>)
-                        ?.mapNotNull { raw -> (raw as? Map<*, *>)?.entries?.associate { e -> e.key.toString() to e.value } }
-                        .orEmpty()
+                    val durationMins = snap.getLong("durationMinutes") ?: 15L
+                    val durationMs = durationMins * 60_000L
+
+                    val rawItems = TaskCommentClaimRepository.parseCommentItemsFromSnap(snap, task.id, nowMs)
+                    val rawWaitingQueue = TaskCommentClaimRepository.parseWaitingQueueFromSnap(snap)
+                    val (items, waitingQueue, _) = TaskCommentClaimRepository.runLazyExpiryAndAutoPass(rawItems, rawWaitingQueue, nowMs, durationMs)
+
+                    val variants = com.taskgullak.app.data.model.buildUserIdVariants(uid)
                     var changed = false
-                    val updated = items.map { m ->
-                        val itemId = m["id"]?.toString().orEmpty()
-                        val itemText = m["commentText"]?.toString().orEmpty()
-                        val owner = m["assignedUser"]?.toString().orEmpty()
-                        val st = m["status"]?.toString().orEmpty().lowercase()
-                        val hit = owner == uid && st != "submitted" && allocations.any { a ->
-                            (a.commentId.isNotBlank() && a.commentId == itemId) ||
-                                (a.commentId.isBlank() && a.commentText.equals(itemText, ignoreCase = true))
+                    val updated = items.map { item ->
+                        val hit = item.assignedUser in variants && !item.status.equals("submitted", ignoreCase = true) && allocations.any { a ->
+                            (a.commentId.isNotBlank() && a.commentId == item.id) ||
+                                (a.commentId.isBlank() && a.commentText.trim().equals(item.commentText.trim(), ignoreCase = true))
                         }
                         if (hit) {
                             changed = true
-                            m + mapOf("status" to "submitted", "submittedAtMillis" to nowMs, "updatedAtMillis" to nowMs)
+                            item.copy(status = "submitted", submittedAtMillis = nowMs, updatedAtMillis = nowMs)
                         } else {
-                            m
+                            item
                         }
                     }
                     if (changed) {
-                        tx.update(taskRef, mapOf("commentItems" to updated, "updatedAt" to FieldValue.serverTimestamp()))
+                        val patch = TaskCommentClaimRepository.buildTaskUpdatePatch(
+                            items = updated,
+                            waitingQueue = waitingQueue,
+                            currentStatus = snap.getString("status") ?: "active",
+                            currentActive = snap.getBoolean("active") ?: true,
+                            forcePaused = snap.getBoolean("forcePaused") == true || snap.getString("pauseMode")?.equals("force", ignoreCase = true) == true,
+                            pauseMode = snap.getString("pauseMode").orEmpty(),
+                            nowMs = nowMs
+                        )
+                        tx.update(taskRef, patch)
+                        try { tx.update(offerRef, patch) } catch (_: Exception) {}
                     }
                     changed
                 }.await()

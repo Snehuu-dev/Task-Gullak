@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import com.taskgullak.app.data.model.isPoolPermanentlyExhausted
 import com.taskgullak.app.ui.components.AppTimerPill
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -84,6 +85,8 @@ internal fun TaskDetailsFullScreenModal(
     isRework: Boolean = false,
     assignedReviewText: String = "",
     claimedComment: com.taskgullak.app.data.model.TaskCommentItem? = null,
+    waitingListInfo: Pair<Int, Int>? = null,
+    noCommentsLeftMessage: String? = null,
     onClaimAndCopyComment: () -> Unit = {},
     onTimerExpiredRelease: () -> Unit = {},
     isBulkMode: Boolean = false,
@@ -96,6 +99,42 @@ internal fun TaskDetailsFullScreenModal(
     onDismiss: () -> Unit,
     onSubmit: (proofMessage: String, screenshotBase64: String) -> Unit
 ) {
+    val isExhaustedNoClaim = claimedComment == null &&
+        (task.noCommentsLeft || task.commentItems.isPoolPermanentlyExhausted() || !task.status.equals("active", ignoreCase = true))
+
+    val showExhaustedDialog = !noCommentsLeftMessage.isNullOrBlank() || isExhaustedNoClaim
+
+    if (showExhaustedDialog) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = {
+                Text(
+                    text = "No comments left",
+                    fontFamily = PoppinsFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            },
+            text = {
+                Text(
+                    text = noCommentsLeftMessage.orEmpty().ifBlank {
+                        "No comments left — All comments for this task have been completed or reserved."
+                    },
+                    fontFamily = InterFontFamily,
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569)
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6D28D9))
+                ) {
+                    Text("OK", fontWeight = FontWeight.Bold)
+                }
+            }
+        )
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -311,7 +350,10 @@ internal fun TaskDetailsFullScreenModal(
                             val (_, modalLiveRemainingSecs, _) = rememberTaskTimerAndComment(
                                 context = LocalContext.current,
                                 task = task,
-                                claimedCommentText = claimedComment?.commentText.orEmpty().ifBlank { assignedReviewText }
+                                claimedCommentText = claimedComment?.commentText.orEmpty(),
+                                claimExpiresAtMillis = claimedComment?.claimExpiresAtMillis ?: 0L,
+                                claimedCommentId = claimedComment?.id.orEmpty(),
+                                onTimerExpired = onTimerExpiredRelease
                             )
 
                             val liveMins = modalLiveRemainingSecs / 60L
@@ -320,9 +362,8 @@ internal fun TaskDetailsFullScreenModal(
                             val rawTotalDuration = task.durationMinutes.coerceAtLeast(1) * 60L
                             val totalDurationSecs = rawTotalDuration.toFloat()
                             val timerProgress = (modalLiveRemainingSecs.toFloat() / totalDurationSecs).coerceIn(0f, 1f)
-                            val isTimerRunning = modalLiveRemainingSecs < rawTotalDuration && modalLiveRemainingSecs > 0L
 
-                            val showTimerPill = !isBulkMode && !task.modeType.equals("BULK", ignoreCase = true)
+                            val showTimerPill = !isBulkMode && !task.modeType.equals("BULK", ignoreCase = true) && claimedComment != null && modalLiveRemainingSecs > 0L
                             if (showTimerPill) {
                                 AppTimerPill(
                                     displayTime = timerDisplay,
@@ -356,6 +397,9 @@ internal fun TaskDetailsFullScreenModal(
                         isPendingReview = isPendingReview,
                         isRework = isRework,
                         assignedReviewText = assignedReviewText,
+                        claimedComment = claimedComment,
+                        waitingListInfo = waitingListInfo,
+                        onTimerExpiredRelease = onTimerExpiredRelease,
                         onCopyComment = onCopyComment,
                         onCancel = onDismiss,
                         onSubmit = onSubmit
@@ -373,6 +417,9 @@ internal fun TaskSubmissionFormPanel(
     isPendingReview: Boolean = false,
     isRework: Boolean = false,
     assignedReviewText: String = "",
+    claimedComment: com.taskgullak.app.data.model.TaskCommentItem? = null,
+    waitingListInfo: Pair<Int, Int>? = null,
+    onTimerExpiredRelease: () -> Unit = {},
     onCopyComment: () -> Unit = {},
     onCancel: () -> Unit,
     onSubmit: (proofMessage: String, screenshotBase64: String) -> Unit
@@ -418,19 +465,21 @@ internal fun TaskSubmissionFormPanel(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Live Countdown Timer Card inside Upload Proof screen
-        val (_, liveRemainingSeconds, _) = rememberTaskTimerAndComment(
+        val (_, liveRemainingSeconds, onStartTimer) = rememberTaskTimerAndComment(
             context = context,
             task = task,
-            claimedCommentText = assignedReviewText
+            claimedCommentText = claimedComment?.commentText.orEmpty(),
+            claimExpiresAtMillis = claimedComment?.claimExpiresAtMillis ?: 0L,
+            claimedCommentId = claimedComment?.id.orEmpty(),
+            onTimerExpired = onTimerExpiredRelease
         )
 
         val liveMins = liveRemainingSeconds / 60L
         val liveSecs = liveRemainingSeconds % 60L
         val timerDisplay = String.format(java.util.Locale.US, "%02d:%02d", liveMins, liveSecs)
         val rawTotalDuration = task.durationMinutes.coerceAtLeast(1) * 60L
-        val isTimerRunning = liveRemainingSeconds < rawTotalDuration && liveRemainingSeconds > 0L
 
-        val showTimerInUploadScreen = !task.isBulk && !task.modeType.equals("BULK", ignoreCase = true)
+        val showTimerInUploadScreen = !task.isBulk && !task.modeType.equals("BULK", ignoreCase = true) && claimedComment != null && liveRemainingSeconds > 0L
         if (showTimerInUploadScreen) {
             Box(
                 modifier = Modifier.fillMaxWidth(),
@@ -484,11 +533,13 @@ internal fun TaskSubmissionFormPanel(
             }
         }
 
-        // Assigned Comment Copy Box
-        val commentToDisplay = assignedReviewText   // only the comment reserved for THIS user (never the shared task comment)
-        val isNoCommentAvailable = commentToDisplay.contains("No comment available", ignoreCase = true)
+        // Assigned Comment Copy Box or Waiting List Banner
+        val commentToDisplay = claimedComment?.commentText.orEmpty()
+        val isNoCommentAvailable = commentToDisplay.isBlank() && task.availableCommentsCount <= 0
 
-        if (isNoCommentAvailable) {
+        if (waitingListInfo != null || isNoCommentAvailable) {
+            val (pos, total) = waitingListInfo ?: Pair(1, 1)
+            val posLabel = if (pos > 0) "#$pos" else "#1"
             Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = Color(0xFFFEF3C7),
@@ -500,21 +551,23 @@ internal fun TaskSubmissionFormPanel(
                     modifier = Modifier.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("⏳", fontSize = 20.sp)
+                    Text("⏳", fontSize = 22.sp)
                     Spacer(modifier = Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "No comment available right now",
+                            text = "In Waiting List ($posLabel of $total)",
                             fontFamily = PoppinsFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
+                            fontSize = 13.5.sp,
                             color = Color(0xFF92400E)
                         )
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "All comments are currently claimed by active users. You will receive an English push notification as soon as a comment becomes available!",
+                            text = "No comment available right now — you are in the waiting list ($posLabel). As soon as a timer expires, a comment will be assigned to you automatically.",
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Normal,
                             fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
                             color = Color(0xFFB45309)
                         )
                     }
@@ -547,6 +600,7 @@ internal fun TaskSubmissionFormPanel(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable {
+                                onStartTimer()
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 clipboard.setPrimaryClip(ClipData.newPlainText("Task Review Comment", commentToDisplay))
                                 commentCopied = true
@@ -714,7 +768,7 @@ internal fun TaskSubmissionFormPanel(
                                 return@ShinyGradientButton
                             }
                             validationError = null
-                            onSubmit(assignedReviewText, screenshotBase64)
+                            onSubmit(claimedComment?.commentText.orEmpty().ifBlank { assignedReviewText }, screenshotBase64)
                         }
                     },
                     enabled = !isPendingReview && !isSubmitting && !isCompressingImage,
@@ -1053,107 +1107,68 @@ internal fun CelebrationBouncingCoin(
 internal fun rememberTaskTimerAndComment(
     context: Context,
     task: AvailableTask,
-    claimedCommentText: String = ""
+    claimedCommentText: String = "",
+    claimExpiresAtMillis: Long = 0L,
+    claimedCommentId: String = "",
+    onTimerExpired: () -> Unit = {}
 ): Triple<String, Long, () -> Unit> {
-    val prefs = remember(context) {
-        context.getSharedPreferences("task_timer_prefs", Context.MODE_PRIVATE)
+    var isTimerStartedLocally by remember { mutableStateOf(false) }
+    var localExpiryMs by remember(claimExpiresAtMillis) {
+        mutableLongStateOf(if (claimExpiresAtMillis > 0L) claimExpiresAtMillis else 0L)
     }
 
-    val userId = remember {
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-    }
-
-    val userSeed = remember(userId) { kotlin.math.abs(userId.hashCode()) }
-
-    var rotationOffset by remember(task.id, userId) {
-        mutableIntStateOf(prefs.getInt("offset_${userId}_${task.id}", 0))
-    }
-    var timerStartedAtMs by remember(task.id, userId) {
-        mutableLongStateOf(prefs.getLong("start_ms_${userId}_${task.id}", 0L))
-    }
-
-    val durationSecs = task.durationMinutes.coerceAtLeast(1) * 60L
-    var liveNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-
-    // Synchronously check and clean up expired timer if app was backgrounded
-    LaunchedEffect(task.id, userId) {
-        if (timerStartedAtMs > 0L) {
-            val now = System.currentTimeMillis()
-            val elapsedSecs = (now - timerStartedAtMs) / 1000L
-            if (elapsedSecs >= durationSecs) {
-                val nextOffset = rotationOffset + 1
-                rotationOffset = nextOffset
-                timerStartedAtMs = 0L
-                prefs.edit()
-                    .putInt("offset_${userId}_${task.id}", nextOffset)
-                    .putLong("start_ms_${userId}_${task.id}", 0L)
-                    .apply()
-            }
-        }
-    }
-
-    LaunchedEffect(timerStartedAtMs, durationSecs) {
-        if (timerStartedAtMs > 0L) {
-            while (true) {
-                delay(1000L)
-                val now = System.currentTimeMillis()
-                liveNowMs = now
-                val elapsedSecs = (now - timerStartedAtMs) / 1000L
-                if (elapsedSecs >= durationSecs) {
-                    val nextOffset = rotationOffset + 1
-                    rotationOffset = nextOffset
-                    timerStartedAtMs = 0L
-                    prefs.edit()
-                        .putInt("offset_${userId}_${task.id}", nextOffset)
-                        .putLong("start_ms_${userId}_${task.id}", 0L)
-                        .apply()
-                    break
-                }
-            }
-        }
-    }
-
-    val taskComments = remember(task.assignedComment, task.instructions, task.commentsList) {
-        val list = mutableListOf<String>()
-        if (task.assignedComment.isNotBlank()) list.add(task.assignedComment)
-        task.commentsList.forEach { if (it.isNotBlank()) list.add(it) }
-        task.instructions.forEach { line ->
-            if (line.contains("[COMMENT]:")) {
-                list.add(line.substringAfter("[COMMENT]:").trim())
-            }
-        }
-        list.distinct().filter { it.isNotBlank() }
-    }
-
-    // the comment always comes from the server reservation (no local guess, no shared default)
-    val activeComment = claimedCommentText
-
-    val remainingSeconds = remember(timerStartedAtMs, liveNowMs, durationSecs) {
-        if (timerStartedAtMs <= 0L) {
-            durationSecs
+    var remainingMillis by remember(claimedCommentId, claimExpiresAtMillis, isTimerStartedLocally, localExpiryMs) {
+        val expiry = if (claimExpiresAtMillis > 0L) {
+            claimExpiresAtMillis
+        } else if (localExpiryMs > 0L) {
+            localExpiryMs
         } else {
-            val elapsed = (liveNowMs - timerStartedAtMs) / 1000L
-            val rem = durationSecs - elapsed
-            if (rem <= 0L) durationSecs else rem
+            0L
         }
+        val left = if (expiry > 0L) {
+            (expiry - System.currentTimeMillis()).coerceAtLeast(0L)
+        } else {
+            (task.durationMinutes.coerceAtLeast(1) * 60_000L)
+        }
+        mutableLongStateOf(left)
     }
 
-    val startTimerOnCopy = remember(task.id, context, prefs, userId, durationSecs) {
-        {
-            val now = System.currentTimeMillis()
-            val elapsed = if (timerStartedAtMs > 0L) (now - timerStartedAtMs) / 1000L else 999999L
-            if (timerStartedAtMs <= 0L || elapsed >= durationSecs) {
-                if (elapsed >= durationSecs && timerStartedAtMs > 0L) {
-                    val nextOffset = rotationOffset + 1
-                    rotationOffset = nextOffset
-                    prefs.edit().putInt("offset_${userId}_${task.id}", nextOffset).apply()
-                }
-                timerStartedAtMs = now
-                liveNowMs = now
-                prefs.edit().putLong("start_ms_${userId}_${task.id}", now).apply()
+    LaunchedEffect(claimedCommentId, claimExpiresAtMillis, isTimerStartedLocally, localExpiryMs) {
+        val expiry = if (claimExpiresAtMillis > 0L) {
+            claimExpiresAtMillis
+        } else if (localExpiryMs > 0L) {
+            localExpiryMs
+        } else if (isTimerStartedLocally) {
+            val fallbackExp = System.currentTimeMillis() + (task.durationMinutes.coerceAtLeast(1) * 60_000L)
+            localExpiryMs = fallbackExp
+            fallbackExp
+        } else {
+            0L
+        }
+
+        if (expiry <= 0L) return@LaunchedEffect
+
+        while (true) {
+            val left = (expiry - System.currentTimeMillis()).coerceAtLeast(0L)
+            remainingMillis = left
+            if (left <= 0L) {
+                onTimerExpired()
+                break
             }
+            delay(1000L)
         }
     }
 
-    return Triple(activeComment, remainingSeconds, startTimerOnCopy)
+    val remainingSeconds = remainingMillis / 1000L
+    val activeComment = claimedCommentText
+    val startTimer = remember(claimExpiresAtMillis, task.durationMinutes) {
+        {
+            if (localExpiryMs <= 0L && claimExpiresAtMillis <= 0L) {
+                localExpiryMs = System.currentTimeMillis() + (task.durationMinutes.coerceAtLeast(1) * 60_000L)
+            }
+            isTimerStartedLocally = true
+        }
+    }
+
+    return Triple(activeComment, remainingSeconds, startTimer)
 }

@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -1126,7 +1127,9 @@ fun HomeScreen(
                             onReturnBulkComment = { alloc, task, onComplete ->
                                 viewModel?.returnBulkComment(alloc, task, onComplete)
                             },
-                            claimedCommentsMap = viewModel?.claimedCommentsMap?.value ?: emptyMap(),
+                            claimedCommentsMap = (viewModel?.claimedCommentsMap?.collectAsState()?.value) ?: emptyMap(),
+                            waitingListMap = (viewModel?.waitingListMap?.collectAsState()?.value) ?: emptyMap(),
+                            noCommentsLeftMessageMap = (viewModel?.noCommentsLeftMessageMap?.collectAsState()?.value) ?: emptyMap(),
                             onClaimComment = { task: AvailableTask, onResult: (com.taskgullak.app.data.model.TaskCommentItem?, String?) -> Unit ->
                                 viewModel?.claimCommentForTask(task, onResult) ?: onResult(null, "Error")
                             },

@@ -221,7 +221,9 @@ data class AdminTask(
     val appId: String = "",
     val blockedUserIds: List<String> = emptyList(),
     val waitingUserIds: List<String> = emptyList(),
+    val waitingQueue: List<Map<String, Any?>> = emptyList(),
     val commentItems: List<Map<String, Any?>> = emptyList(),
+    val noCommentsLeft: Boolean = false,
     val commentsList: List<String> = emptyList(),
     @get:PropertyName("comments")
     val comments: List<String> = emptyList(),
@@ -244,6 +246,10 @@ data class AdminTask(
     val remainingQuantity: Int = 50,
     val status: String = "active", // active, paused, archived, exhausted
     val timerEnabled: Boolean = true,
+    @get:PropertyName("forcePaused") @set:PropertyName("forcePaused")
+    var forcePaused: Boolean = false,
+    @get:PropertyName("pauseMode") @set:PropertyName("pauseMode")
+    var pauseMode: String = "",
     val isTestMode: Boolean = false,
     val isBulkTestMode: Boolean = false,
     // TEST MODE: only these Gmail addresses / user IDs (added in the Admin Panel) may see a test task
@@ -364,10 +370,12 @@ data class AdminTask(
                 language = map["language"]?.toString().orEmpty().ifBlank { "English" },
                 status = map["status"]?.toString().orEmpty().ifBlank { "available" },
                 assignedUser = map["assignedUser"]?.toString().orEmpty(),
+                assignedMode = map["assignedMode"]?.toString().orEmpty(),
                 claimedAtMillis = (map["claimedAtMillis"] as? Number)?.toLong() ?: 0L,
                 claimExpiresAtMillis = (map["claimExpiresAtMillis"] as? Number)?.toLong() ?: 0L,
                 submittedAtMillis = (map["submittedAtMillis"] as? Number)?.toLong() ?: 0L,
-                updatedAtMillis = (map["updatedAtMillis"] as? Number)?.toLong() ?: 0L
+                updatedAtMillis = (map["updatedAtMillis"] as? Number)?.toLong() ?: 0L,
+                lastTimedOutUser = map["lastTimedOutUser"]?.toString().orEmpty()
             )
         }
         val totalComments = parsedCommentItems.size.coerceAtLeast(resolvedComments.size)
@@ -382,6 +390,20 @@ data class AdminTask(
             st in listOf("submitted", "pending", "in_review", "under_review", "approved", "verified", "completed") || item.submittedAtMillis > 0L
         }
         val realCompletedCount = maxOf(completedCount.toInt(), submittedCommentsFromItems)
+
+        val parsedWaitingQueue = waitingQueue.mapNotNull { map ->
+            val uId = map["userId"]?.toString().orEmpty()
+            if (uId.isBlank()) return@mapNotNull null
+            WaitingQueueEntry(
+                userId = uId,
+                joinedAtMillis = (map["joinedAtMillis"] as? Number)?.toLong() ?: 0L
+            )
+        }
+        val effectiveWaitingQueue = if (parsedWaitingQueue.isNotEmpty()) {
+            parsedWaitingQueue
+        } else {
+            waitingUserIds.map { uId -> WaitingQueueEntry(userId = uId, joinedAtMillis = 0L) }
+        }
 
         return AvailableTask(
             id = id.ifBlank { "task_${resolvedAppName.lowercase().replace(Regex("[^a-z0-9]+"), "_")}" },
@@ -419,7 +441,13 @@ data class AdminTask(
             timerEnabled = if (effectiveModeType.equals("BULK", ignoreCase = true)) false else timerEnabled,
             totalCommentsCount = totalComments,
             availableCommentsCount = availableComments,
+            blockedUserIds = blockedUserIds,
             waitingUserIds = waitingUserIds,
+            waitingQueue = effectiveWaitingQueue,
+            commentItems = parsedCommentItems,
+            noCommentsLeft = noCommentsLeft || parsedCommentItems.isPoolPermanentlyExhausted(),
+            forcePaused = forcePaused || pauseMode.equals("force", ignoreCase = true),
+            pauseMode = pauseMode.ifBlank { if (forcePaused) "force" else "" },
             isTestMode = isTestMode || isBulkTestMode,
             isBulkTestMode = isBulkTestMode,
             testerEmails = testerEmails,
@@ -483,6 +511,14 @@ data class BroadcastNotification(
     val message: String = "",
     val type: String = "broadcast",
     val targetUserId: String = "all",
+    val blockedUserIds: List<String> = emptyList(),
+    val excludedUserIds: List<String> = emptyList(),
+    val allowedUserIds: List<String> = emptyList(),
+    val testerUserIds: List<String> = emptyList(),
+    val testerEmails: List<String> = emptyList(),
+    val testerOnly: Boolean = false,
+    val excludeBulkUsers: Boolean = false,
+    val taskId: String = "",
     val active: Boolean = true,
     val durationMinutes: Long = 0L,
     val expiresAtMillis: Long = 0L,
@@ -547,9 +583,15 @@ data class AvailableTask(
     val timerEnabled: Boolean = true,
     val totalCommentsCount: Int = 0,
     val availableCommentsCount: Int = 0,
+    val blockedUserIds: List<String> = emptyList(),
     val waitingUserIds: List<String> = emptyList(),
+    val waitingQueue: List<WaitingQueueEntry> = emptyList(),
+    val commentItems: List<TaskCommentItem> = emptyList(),
+    val noCommentsLeft: Boolean = false,
     val reservedBulkCount: Int = 0,
     val submittedBulkCount: Int = 0,
+    val forcePaused: Boolean = false,
+    val pauseMode: String = "",
     val isTestMode: Boolean = false,
     val isBulkTestMode: Boolean = false,
     val testerEmails: List<String> = emptyList(),
@@ -622,6 +664,36 @@ data class BulkCommentAllocation(
 )
 
 @IgnoreExtraProperties
+data class WaitingQueueEntry(
+    val userId: String = "",
+    val joinedAtMillis: Long = 0L
+) {
+    fun toFirestoreMap(): Map<String, Any> = mapOf(
+        "userId" to userId,
+        "joinedAtMillis" to joinedAtMillis
+    )
+}
+
+sealed class ClaimResult {
+    data class Success(val comment: TaskCommentItem, val remainingMillis: Long) : ClaimResult()
+    data class WaitingList(val position: Int, val totalWaiting: Int) : ClaimResult()
+}
+
+fun buildUserIdVariants(userId: String, email: String = ""): Set<String> {
+    val uid = userId.trim()
+    val mail = email.trim().lowercase()
+    val emailSlug = if (mail.contains("@")) mail.substringBefore("@").replace(".", "_") else ""
+    return setOf(
+        uid,
+        uid.lowercase(),
+        if (uid.isNotBlank()) "user_$uid" else "",
+        if (uid.isNotBlank()) "user_${uid.lowercase()}" else "",
+        emailSlug,
+        if (emailSlug.isNotBlank()) "user_$emailSlug" else ""
+    ).filter { it.isNotBlank() }.toSet()
+}
+
+@IgnoreExtraProperties
 data class TaskCommentItem(
     val id: String = "",
     val appTitle: String = "",
@@ -629,31 +701,48 @@ data class TaskCommentItem(
     val taskId: String = "",
     val commentText: String = "",
     val language: String = "English",
-    val status: String = "available", // "available", "reserved", "submitted"
+    val status: String = "available", // "available", "reserved_bulk", "claimed", "submitted"
     val assignedUser: String = "",
+    val assignedMode: String = "",   // "bulk" or "normal"
     val claimedAtMillis: Long = 0L,
     val claimExpiresAtMillis: Long = 0L,
     val submittedAtMillis: Long = 0L,
-    val updatedAtMillis: Long = 0L
+    val updatedAtMillis: Long = 0L,
+    val lastTimedOutUser: String = ""
 ) {
     fun isClaimExpired(nowMillis: Long = System.currentTimeMillis()): Boolean {
-        val isReserved = status.equals("reserved", ignoreCase = true) ||
-            status.equals("claimed", ignoreCase = true) ||
-            status.equals("assigned", ignoreCase = true)
-        if (!isReserved || submittedAtMillis > 0L) return false
-        return claimExpiresAtMillis > 0L && nowMillis > claimExpiresAtMillis
+        val st = status.lowercase()
+        val mode = assignedMode.lowercase()
+        if (mode == "bulk" || st == "reserved_bulk" || st == "taken") return false
+        val isClaimed = st == "claimed" || st == "reserved" || st == "assigned"
+        if (!isClaimed || submittedAtMillis > 0L) return false
+        return claimExpiresAtMillis > 0L && nowMillis >= claimExpiresAtMillis
     }
 
     fun isAvailableForPool(nowMillis: Long = System.currentTimeMillis()): Boolean {
-        if (status.equals("submitted", ignoreCase = true) || submittedAtMillis > 0L) return false
-        if (status.equals("available", ignoreCase = true)) return true
-        return isClaimExpired(nowMillis)
+        val st = status.lowercase()
+        if (st == "submitted" || st == "reserved_bulk" || st == "taken" || submittedAtMillis > 0L) return false
+        return st == "available"
     }
 
-    fun isClaimedByUser(userId: String, nowMillis: Long = System.currentTimeMillis()): Boolean {
-        if (userId.isBlank() || assignedUser != userId) return false
-        if (status.equals("submitted", ignoreCase = true) || submittedAtMillis > 0L) return false
-        return status.equals("reserved", ignoreCase = true) && !isClaimExpired(nowMillis)
+    fun isClaimedByUser(userId: String, userEmail: String = "", nowMillis: Long = System.currentTimeMillis()): Boolean {
+        if (userId.isBlank() && userEmail.isBlank()) return false
+        val variants = buildUserIdVariants(userId, userEmail)
+        if (assignedUser.isBlank() || assignedUser !in variants) return false
+        val st = status.lowercase()
+        if (st == "submitted" || st == "reserved_bulk" || st == "taken" || submittedAtMillis > 0L) return false
+        val isClaimed = st == "claimed" || st == "reserved" || st == "assigned"
+        return isClaimed && !isClaimExpired(nowMillis)
+    }
+
+    fun isReservedForBulkUser(userId: String, userEmail: String = ""): Boolean {
+        if (userId.isBlank() && userEmail.isBlank()) return false
+        val variants = buildUserIdVariants(userId, userEmail)
+        if (assignedUser.isBlank() || assignedUser !in variants) return false
+        val st = status.lowercase()
+        val mode = assignedMode.lowercase()
+        if (st == "submitted" || submittedAtMillis > 0L) return false
+        return st == "reserved_bulk" || st == "taken" || mode == "bulk"
     }
 
     fun toFirestoreMap(): Map<String, Any> = mapOf(
@@ -665,10 +754,12 @@ data class TaskCommentItem(
         "language" to language,
         "status" to status,
         "assignedUser" to assignedUser,
+        "assignedMode" to assignedMode,
         "claimedAtMillis" to claimedAtMillis,
         "claimExpiresAtMillis" to claimExpiresAtMillis,
         "submittedAtMillis" to submittedAtMillis,
-        "updatedAtMillis" to updatedAtMillis
+        "updatedAtMillis" to updatedAtMillis,
+        "lastTimedOutUser" to lastTimedOutUser
     )
 }
 
@@ -728,6 +819,48 @@ fun isTestTaskAllowedFor(
     if (mail.isNotEmpty() && testerEmails.any { it.trim().lowercase() == mail }) return true
     if (id.isNotEmpty() && testerUserIds.any { it.trim() == id }) return true
     return false
+}
+
+/**
+ * Returns true if any item has status == "available" OR (status == "claimed" && assignedMode != "bulk" && claimExpiresAtMillis > nowMs).
+ */
+fun List<TaskCommentItem>.hasAvailableOrNormalTimerRunning(nowMs: Long = System.currentTimeMillis()): Boolean {
+    if (isEmpty()) return false
+    return any { item ->
+        val st = item.status.lowercase()
+        st == "available" || (st == "claimed" && !item.assignedMode.equals("bulk", ignoreCase = true) && item.claimExpiresAtMillis > nowMs)
+    }
+}
+
+/**
+ * Returns true when isNotEmpty() and every item has status == "submitted" || status == "reserved_bulk"
+ * (meaning 0 "available" comments in pool AND 0 Normal user 15m timers running).
+ */
+fun List<TaskCommentItem>.isAllReservedBulkOrSubmitted(): Boolean {
+    if (isEmpty()) return false
+    return all { item ->
+        val st = item.status.lowercase()
+        st == "submitted" || st == "reserved_bulk" || st == "taken" || item.submittedAtMillis > 0L
+    }
+}
+
+/**
+ * Returns true when every item in commentItems has status "submitted" OR "reserved_bulk",
+ * meaning there are 0 "available" comments and 0 Normal "claimed" timers that could ever expire.
+ */
+fun List<TaskCommentItem>.isPoolPermanentlyExhausted(): Boolean {
+    return isAllReservedBulkOrSubmitted()
+}
+
+/**
+ * Returns true when every item in commentItems has status "submitted".
+ */
+fun List<TaskCommentItem>.isAllSubmitted(): Boolean {
+    if (isEmpty()) return false
+    return all { item ->
+        val st = item.status.lowercase()
+        st == "submitted" || item.submittedAtMillis > 0L
+    }
 }
 
 /**
@@ -806,6 +939,7 @@ data class UserOfferTask(
     val remainingQuantity: Int = 50,
     val status: String = "active", // active, paused, archived, exhausted
     val timerEnabled: Boolean = true,
+    val noCommentsLeft: Boolean = false,
     val isTestMode: Boolean = false,
     val isBulkTestMode: Boolean = false,
     val bulkRewardInr: Double? = null

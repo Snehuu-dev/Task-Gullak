@@ -97,6 +97,121 @@ object TaskGullakNotificationHelper {
         return "guest_user"
     }
 
+    data class UserNotificationIdentifiers(
+        val uid: String,
+        val uidLower: String,
+        val userUid: String,
+        val userUidLower: String,
+        val email: String,
+        val emailLower: String,
+        val emailSlug: String,
+        val userEmailSlug: String
+    )
+
+    fun getCurrentUserIdentifiers(context: Context): UserNotificationIdentifiers {
+        val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+        val rawUid = user?.uid.orEmpty().trim()
+        val rawEmail = user?.email.orEmpty().trim().ifBlank { FirebaseEmailDispatchService.getSavedUserEmail(context).trim() }
+
+        val uidLower = rawUid.lowercase()
+        val userUid = if (rawUid.isNotBlank()) "user_$rawUid" else ""
+        val userUidLower = if (uidLower.isNotBlank()) "user_$uidLower" else ""
+        val emailLower = rawEmail.lowercase()
+        val emailSlug = emailLower.substringBefore("@").replace(".", "_")
+        val userEmailSlug = if (emailSlug.isNotBlank()) "user_$emailSlug" else ""
+
+        return UserNotificationIdentifiers(
+            uid = rawUid,
+            uidLower = uidLower,
+            userUid = userUid,
+            userUidLower = userUidLower,
+            email = rawEmail,
+            emailLower = emailLower,
+            emailSlug = emailSlug,
+            userEmailSlug = userEmailSlug
+        )
+    }
+
+    /**
+     * Strict Notification Permission & Target Filtering per User:
+     * 1. Checks blockedUserIds & excludedUserIds against current user's UID, lowercase UID, user_<uid>, email, user_<email_slug>.
+     * 2. Checks excludeBulkUsers against user's Bulk Mode state.
+     * 3. Checks targetUserId, allowedUserIds, testerUserIds, testerEmails, and testerOnly.
+     */
+    fun isNotificationAllowedForUser(
+        context: Context,
+        blockedUserIds: List<String> = emptyList(),
+        excludedUserIds: List<String> = emptyList(),
+        targetUserId: String = "all",
+        allowedUserIds: List<String> = emptyList(),
+        testerUserIds: List<String> = emptyList(),
+        testerEmails: List<String> = emptyList(),
+        testerOnly: Boolean = false,
+        excludeBulkUsers: Boolean = false,
+        isUserBulk: Boolean = isBulkModeOn(context)
+    ): Boolean {
+        val ids = getCurrentUserIdentifiers(context)
+        val userTokens = setOf(
+            ids.uid, ids.uidLower, ids.userUid, ids.userUidLower,
+            ids.email, ids.emailLower, ids.emailSlug, ids.userEmailSlug
+        ).filter { it.isNotBlank() }.toSet()
+
+        // 1. Check blockedUserIds and excludedUserIds
+        val blockedTokens = (blockedUserIds + excludedUserIds)
+            .map { it.trim().lowercase() }
+            .filter { it.isNotBlank() }
+        if (blockedTokens.any { blocked -> userTokens.any { token -> token.equals(blocked, ignoreCase = true) } }) {
+            return false
+        }
+
+        // 2. Check excludeBulkUsers
+        if (excludeBulkUsers && isUserBulk) {
+            return false
+        }
+
+        // 3. Check targetUserId / allowedUserIds / testerUserIds / testerEmails / testerOnly
+        val targetClean = targetUserId.trim().lowercase()
+        val isTargetAll = targetClean.isEmpty() || targetClean == "all"
+
+        val allowedTokens = (
+            listOf(targetUserId) +
+            allowedUserIds +
+            testerUserIds +
+            testerEmails
+        ).map { it.trim().lowercase() }.filter { it.isNotBlank() && it != "all" }.toSet()
+
+        val userMatchesAllowed = userTokens.any { token ->
+            allowedTokens.any { allowed -> allowed.equals(token, ignoreCase = true) }
+        }
+
+        if (testerOnly) {
+            if (!userMatchesAllowed) return false
+        } else if (!isTargetAll) {
+            if (!userMatchesAllowed) return false
+        }
+
+        return true
+    }
+
+    fun isBroadcastAllowedForUser(
+        context: Context,
+        b: BroadcastNotification,
+        isUserBulk: Boolean = isBulkModeOn(context)
+    ): Boolean {
+        return isNotificationAllowedForUser(
+            context = context,
+            blockedUserIds = b.blockedUserIds,
+            excludedUserIds = b.excludedUserIds,
+            targetUserId = b.targetUserId,
+            allowedUserIds = b.allowedUserIds,
+            testerUserIds = b.testerUserIds,
+            testerEmails = b.testerEmails,
+            testerOnly = b.testerOnly || b.testNotice,
+            excludeBulkUsers = b.excludeBulkUsers,
+            isUserBulk = isUserBulk
+        )
+    }
+
     @Synchronized
     fun recordUserLoginSession(context: Context) {
         val userKey = getActiveUserKey(context)
@@ -625,26 +740,67 @@ object TaskGullakNotificationHelper {
 
     @Synchronized
     fun markEventSeenSilently(context: Context, uniqueKey: String) {
+        if (uniqueKey.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
         val userKey = getActiveUserKey(context)
-        val scopedEventKey = "${uniqueKey}_$userKey"
-        prefs.edit()
-            .putBoolean(scopedEventKey, true)
-            .putBoolean(uniqueKey, true)
-            .apply()
+
+        val rawKey = uniqueKey
+            .removePrefix("push_")
+            .removePrefix("broadcast_")
+            .removePrefix("notif_")
+            .removePrefix("task_live_")
+            .removePrefix("task_")
+            .removePrefix("tx_")
+            .removePrefix("sub_status_")
+
+        val keysToMark = setOf(
+            uniqueKey,
+            rawKey,
+            "push_$rawKey",
+            "broadcast_$rawKey",
+            "task_live_$rawKey",
+            "task_$rawKey"
+        )
+
+        val ed = prefs.edit()
+        keysToMark.forEach { key ->
+            ed.putBoolean("${key}_$userKey", true)
+            ed.putBoolean(key, true)
+        }
+        ed.apply()
     }
 
     @Synchronized
     fun isEventAlreadySeen(context: Context, uniqueKey: String): Boolean {
+        if (uniqueKey.isBlank()) return true
         val dismissed = loadDismissedNotificationIds(context)
-        val rawKey = uniqueKey.removePrefix("push_").removePrefix("broadcast_").removePrefix("task_")
-        if (dismissed.contains(uniqueKey) || dismissed.contains(rawKey) || dismissed.contains("push_$rawKey") || dismissed.contains("broadcast_$rawKey")) {
-            return true
-        }
-        val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
         val userKey = getActiveUserKey(context)
-        val scopedEventKey = "${uniqueKey}_$userKey"
-        return prefs.getBoolean(scopedEventKey, false) || prefs.getBoolean(uniqueKey, false)
+        val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
+
+        val rawKey = uniqueKey
+            .removePrefix("push_")
+            .removePrefix("broadcast_")
+            .removePrefix("notif_")
+            .removePrefix("task_live_")
+            .removePrefix("task_")
+            .removePrefix("tx_")
+            .removePrefix("sub_status_")
+
+        val keysToCheck = setOf(
+            uniqueKey,
+            rawKey,
+            "push_$rawKey",
+            "broadcast_$rawKey",
+            "task_live_$rawKey",
+            "task_$rawKey"
+        )
+
+        if (dismissed.any { it in keysToCheck }) return true
+
+        return keysToCheck.any { key ->
+            val scopedKey = "${key}_$userKey"
+            prefs.getBoolean(scopedKey, false) || prefs.getBoolean(key, false)
+        }
     }
 
     @Synchronized
@@ -673,9 +829,21 @@ object TaskGullakNotificationHelper {
             setBaselineInitialized(context, "tasks")
         } else {
             tasksList.forEach { task ->
-                // TEST MODE: only the testers chosen in the Admin Panel get the notification of a test task
                 val authUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
                 if (!task.canBeSeenBy(authUser?.email, authUser?.uid)) {
+                    return@forEach
+                }
+
+                if (!isNotificationAllowedForUser(
+                        context = context,
+                        blockedUserIds = task.blockedUserIds,
+                        testerUserIds = task.testerUserIds,
+                        testerEmails = task.testerEmails,
+                        testerOnly = task.isTestMode,
+                        excludeBulkUsers = false,
+                        isUserBulk = isUserBulkActive
+                    )
+                ) {
                     return@forEach
                 }
 
@@ -691,8 +859,6 @@ object TaskGullakNotificationHelper {
                     else -> true
                 }
 
-                // New-task alerts now come ONLY from the admin broadcast (single, targeted, once per task).
-                // Here we just mark the task as seen so nothing is ever shown twice on app open/refresh.
                 if (shouldNotifyThisUser && task.status.equals("active", ignoreCase = true)) {
                     markEventSeenSilently(context, "task_live_${task.id}")
                 }
@@ -702,16 +868,11 @@ object TaskGullakNotificationHelper {
 
     @Synchronized
     fun processBroadcastsSnapshot(context: Context, list: List<BroadcastNotification>) {
-        val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
-        val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: ""
-        val emailSlug = currentUserEmail.substringBefore("@").replace(".", "_")
-
         val bulkOn = isBulkModeOn(context)
-        val activeBroadcasts = list.filter {
-            it.active &&
-            isNoticeVisibleForMode(it, bulkOn) &&
-            (it.targetUserId.isEmpty() || it.targetUserId.equals("all", ignoreCase = true) || it.targetUserId == currentUserUid || (emailSlug.isNotBlank() && it.targetUserId == "user_$emailSlug")) &&
-            it.id != "system_maintenance_banner"
+        val activeBroadcasts = list.filter { b ->
+            b.active &&
+            b.id != "system_maintenance_banner" &&
+            isBroadcastAllowedForUser(context, b, bulkOn)
         }
 
         val logoutTime = getLogoutTimestamp(context)
@@ -720,6 +881,10 @@ object TaskGullakNotificationHelper {
         if (!isBaselineInitialized(context, "broadcasts")) {
             activeBroadcasts.forEach { b ->
                 markEventSeenSilently(context, "broadcast_${b.id}")
+                markEventSeenSilently(context, b.id)
+                if (b.type == "new_task" && b.taskId.isNotBlank()) {
+                    markEventSeenSilently(context, "task_live_${b.taskId}")
+                }
             }
             setBaselineInitialized(context, "broadcasts")
         } else {
@@ -731,13 +896,15 @@ object TaskGullakNotificationHelper {
                     return@forEach
                 }
 
-                val uniqueKey = "broadcast_${b.id}"
+                val uniqueKey = if (b.type == "new_task" && b.taskId.isNotBlank()) "task_live_${b.taskId}" else "broadcast_${b.id}"
                 val createdAtMs = b.createdAt?.toDate()?.time ?: 0L
                 if (createdAtMs > 0L && cursorCutoff > 0L && createdAtMs < (cursorCutoff - 5000L)) {
                     markEventSeenSilently(context, uniqueKey)
+                    markEventSeenSilently(context, b.id)
                     return@forEach
                 }
-                if (!isEventAlreadySeen(context, uniqueKey)) {
+
+                if (!isEventAlreadySeen(context, uniqueKey) && !isEventAlreadySeen(context, b.id)) {
                     showSystemNotification(
                         context = context,
                         uniqueKey = uniqueKey,
@@ -745,6 +912,10 @@ object TaskGullakNotificationHelper {
                         message = b.message,
                         timeoutAfterMs = if (b.durationMinutes > 0L) b.durationMinutes * 60 * 1000L else -1L
                     )
+                    markEventSeenSilently(context, b.id)
+                    if (b.taskId.isNotBlank()) {
+                        markEventSeenSilently(context, "task_live_${b.taskId}")
+                    }
                 }
             }
         }

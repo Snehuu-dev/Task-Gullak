@@ -1949,10 +1949,10 @@ object FirebaseEmailDispatchService {
     }
 
     // =========================================================================
-    // 2. REFER & EARN (https://taskgullak.space/?ref=...) + LIFETIME COMMISSION
+    // 2. REFER & EARN (https://play.google.com/store/apps/details?id=com.taskgullak.app&referrer=...) + LIFETIME COMMISSION
     // =========================================================================
 
-    const val REFERRAL_DOMAIN_BASE = "https://taskgullak.space/?ref="
+    const val REFERRAL_DOMAIN_BASE = "https://play.google.com/store/apps/details?id=com.taskgullak.app&referrer="
     const val FIREBASE_AUTH_ACTION_URL = "https://taskgullak.space/__/auth/action"
     private const val KEY_PENDING_AUTH_ACTION_MODE = "tg_pending_auth_action_mode"
     private const val KEY_PENDING_AUTH_ACTION_OOB_CODE = "tg_pending_auth_action_oob_code"

@@ -928,7 +928,7 @@ private fun copyToClipboard(context: Context, label: String, value: String) {
 
 private fun shareReferralLink(context: Context, code: String, link: String) {
     val cleanCode = code.ifBlank { "DYLDV847" }
-    val cleanLink = if (link.isNotBlank()) link else "https://taskgullak.space/?ref=$cleanCode"
+    val cleanLink = if (link.isNotBlank()) link else "https://play.google.com/store/apps/details?id=com.taskgullak.app&referrer=$cleanCode"
     val shareText = """
 Join Task Gullak & Earn Rewards!
 

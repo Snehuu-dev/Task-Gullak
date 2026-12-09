@@ -587,6 +587,8 @@ internal fun OffersTabShellContent(
     onSubmitTaskProof: (AvailableTask, String, String, (AiTaskVerificationResult?) -> Unit) -> Unit = { _, _, _, _ -> },
     onSubmitBulkModeChangeRequest: (String, Int, String, (Boolean, String) -> Unit) -> Unit = { _, _, _, _ -> },
     claimedCommentsMap: Map<String, com.taskgullak.app.data.model.TaskCommentItem?> = emptyMap(),
+    waitingListMap: Map<String, Pair<Int, Int>?> = emptyMap(),
+    noCommentsLeftMessageMap: Map<String, String> = emptyMap(),
     onClaimComment: (AvailableTask, (com.taskgullak.app.data.model.TaskCommentItem?, String?) -> Unit) -> Unit = { _, _ -> },
     onReleaseComment: (String, String) -> Unit = { _, _ -> },
     onSubmitTaskProofWithClaim: (AvailableTask, com.taskgullak.app.data.model.TaskCommentItem, String, (Boolean, String?) -> Unit) -> Unit = { _, _, _, _ -> }
@@ -1130,7 +1132,14 @@ internal fun OffersTabShellContent(
                 val (activeTaskComment, liveRemainingSeconds, onCopyStartTimer) = rememberTaskTimerAndComment(
                     context = context,
                     task = task,
-                    claimedCommentText = claimedCommentForTask?.commentText.orEmpty()
+                    claimedCommentText = claimedCommentForTask?.commentText.orEmpty(),
+                    claimExpiresAtMillis = claimedCommentForTask?.claimExpiresAtMillis ?: 0L,
+                    claimedCommentId = claimedCommentForTask?.id.orEmpty(),
+                    onTimerExpired = {
+                        if (claimedCommentForTask != null) {
+                            onReleaseComment(task.id, claimedCommentForTask.id)
+                        }
+                    }
                 )
 
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -1375,7 +1384,7 @@ internal fun OffersTabShellContent(
                             val totalDurationSecs = rawTotalDuration.toFloat()
                             val timerProgress = (liveRemainingSeconds.toFloat() / totalDurationSecs).coerceIn(0f, 1f)
 
-                            val showTimerInNormalMode = !task.isBulk && !task.modeType.equals("BULK", ignoreCase = true) && currentModeChoice != "BULK"
+                            val showTimerInNormalMode = !task.isBulk && !task.modeType.equals("BULK", ignoreCase = true) && currentModeChoice != "BULK" && claimedCommentForTask != null && liveRemainingSeconds > 0L
                             if (showTimerInNormalMode) {
                                 AppTimerPill(
                                     displayTime = timerDisplay,
@@ -1686,7 +1695,8 @@ internal fun OffersTabShellContent(
                 }
             }
 
-            val (_, _, onCopyStartTimer) = rememberTaskTimerAndComment(context, currentTask)
+            val waitingListInfo = waitingListMap[currentTask.id]
+            val noCommentsLeftMsg = noCommentsLeftMessageMap[currentTask.id]
 
             TaskDetailsFullScreenModal(
                 task = currentTask,
@@ -1695,6 +1705,8 @@ internal fun OffersTabShellContent(
                 isRework = isReworkRequired,
                 assignedReviewText = activeTaskComment,
                 claimedComment = claimedComment,
+                waitingListInfo = waitingListInfo,
+                noCommentsLeftMessage = noCommentsLeftMsg,
                 onClaimAndCopyComment = {
                     if (!claimedCommentsMap.containsKey(currentTask.id)) {
                         onClaimComment(currentTask) { _, _ -> }

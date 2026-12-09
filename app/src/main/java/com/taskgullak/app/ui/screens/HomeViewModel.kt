@@ -15,6 +15,7 @@ import com.taskgullak.app.data.model.SupportBotMessage
 import com.taskgullak.app.data.model.SupportTicket
 import com.taskgullak.app.data.model.TaskSubmission
 import com.taskgullak.app.data.model.UserProfile
+import com.taskgullak.app.data.model.isPoolPermanentlyExhausted
 import com.taskgullak.app.data.model.WalletTransaction
 import com.taskgullak.app.data.remote.FirebaseEmailDispatchService
 import com.taskgullak.app.data.repository.TaskGullakRepository
@@ -166,6 +167,18 @@ class HomeViewModel(
 
             val bulkAllocationsByTaskId = bulkAllocations.groupBy { it.offerId }
 
+            val liveActiveTaskIds = adminTasks.map { it.id }.toSet()
+            val currentClaimedKeys = _claimedCommentsMap.value.keys.toList()
+            for (tId in currentClaimedKeys) {
+                val adminTaskMatch = adminTasks.firstOrNull { it.id == tId }
+                val isForce = adminTaskMatch != null && (adminTaskMatch.forcePaused || adminTaskMatch.pauseMode.equals("force", ignoreCase = true))
+                if (tId !in liveActiveTaskIds || isForce) {
+                    _claimedCommentsMap.value = _claimedCommentsMap.value - tId
+                    _waitingListMap.value = _waitingListMap.value - tId
+                    stopTaskTimer(tId)
+                }
+            }
+
             val filteredAndSorted = adminTasks
                 .filter { task ->
                     // TEST MODE: a test task is shown ONLY to the Gmail users added as testers in the Admin Panel
@@ -175,37 +188,43 @@ class HomeViewModel(
                             (emailSlug.isNotBlank() && task.blockedUserIds.contains("user_$emailSlug"))
                     if (isBlocked) return@filter false
 
-                    val isDraftOrArchived = task.status.lowercase() in listOf("archived", "draft")
-                    if (isDraftOrArchived) return@filter false
+                    val isForcePaused = task.forcePaused || task.pauseMode.equals("force", ignoreCase = true)
+                    if (isForcePaused) {
+                        if (_claimedCommentsMap.value.containsKey(task.id)) {
+                            _claimedCommentsMap.value = _claimedCommentsMap.value - task.id
+                            stopTaskTimer(task.id)
+                        }
+                        if (_waitingListMap.value.containsKey(task.id)) {
+                            _waitingListMap.value = _waitingListMap.value - task.id
+                        }
+                        return@filter false // Task immediately disappears for 100% of users!
+                    }
 
+                    // STRICT taskId matching only for submissions and bulk allocations
                     val taskSubmissions = submissionsByTaskId[task.id].orEmpty()
                     val taskBulkAllocations = bulkAllocationsByTaskId[task.id].orEmpty()
-                    
-                    // IF USER HAS RESERVED COMMENTS FOR THIS TASK (Bulk mode allocations exist):
-                    // The task MUST NOT disappear until ALL reserved comments are submitted!
-                    if (taskBulkAllocations.isNotEmpty()) {
-                        val totalReserved = taskBulkAllocations.size
-                        val submittedCount = taskSubmissions.size
-                        return@filter submittedCount < totalReserved
+
+                    // IF BULK USER HAS RESERVED COMMENTS FOR THIS TASK (unsubmitted allocations):
+                    // The task MUST STILL SHOW to that Bulk user so they can submit proof!
+                    val hasUnsubmittedBulkAllocations = taskBulkAllocations.isNotEmpty() && taskSubmissions.size < taskBulkAllocations.size
+                    if (hasUnsubmittedBulkAllocations) {
+                        return@filter true
                     }
 
                     // Otherwise (Normal mode or Bulk task before reserving comments):
                     if (taskSubmissions.isNotEmpty()) return@filter false
 
-                    val taskMode = task.modeType.uppercase().ifBlank { if (task.isBulk) "BULK" else "NORMAL" }
-                    // Strict Mode Isolation Matrix
-                    when (taskMode) {
-                        "BULK" -> {
-                            val isExhausted = task.remainingQuantity <= 0 || task.status.lowercase() in listOf("paused", "exhausted", "closed")
-                            if (isExhausted) return@filter false
-                        }
-                        "NORMAL" -> {
-                            val isExhausted = task.completedCount >= task.totalQuantity && task.totalQuantity > 0
-                            if (isExhausted) return@filter false
-                        }
-                        else -> {
-                            val isExhausted = task.remainingQuantity <= 0 && task.completedCount >= task.totalQuantity
-                            if (isExhausted) return@filter false
+                    val availableTask = task.toAvailableTask()
+                    val userClaim = _claimedCommentsMap.value[task.id]
+                    val nowMs = System.currentTimeMillis()
+                    val hasNormalActiveClaim = userClaim != null && !userClaim.isClaimExpired(nowMs)
+
+                    val isNormalPausedOrInactive = !task.active || task.status.lowercase() in listOf("paused", "archived", "draft", "exhausted", "closed")
+                    val isExhaustedPool = task.noCommentsLeft || availableTask.commentItems.isPoolPermanentlyExhausted()
+
+                    if (isNormalPausedOrInactive || isExhaustedPool) {
+                        if (!hasNormalActiveClaim) {
+                            return@filter false
                         }
                     }
 
@@ -862,29 +881,124 @@ class HomeViewModel(
     }
 
     private val commentClaimRepo = com.taskgullak.app.data.repository.TaskCommentClaimRepository()
+    private val firestoreDb = com.google.firebase.firestore.FirebaseFirestore.getInstance()
+
     private val _claimedCommentsMap = MutableStateFlow<Map<String, com.taskgullak.app.data.model.TaskCommentItem?>>(emptyMap())
     val claimedCommentsMap: StateFlow<Map<String, com.taskgullak.app.data.model.TaskCommentItem?>> = _claimedCommentsMap.asStateFlow()
+
+    private val _activeClaimExpiryMap = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val activeClaimExpiryMap: StateFlow<Map<String, Long>> = _activeClaimExpiryMap.asStateFlow()
+
+    private val _activeTaskTimers = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val activeTaskTimers: StateFlow<Map<String, Long>> = _activeTaskTimers.asStateFlow()
+
+    private val _waitingListMap = MutableStateFlow<Map<String, Pair<Int, Int>?>>(emptyMap())
+    val waitingListMap: StateFlow<Map<String, Pair<Int, Int>?>> = _waitingListMap.asStateFlow()
+
+    private val activeTaskListeners = mutableMapOf<String, com.google.firebase.firestore.ListenerRegistration>()
+
+    private val _noCommentsLeftMessageMap = MutableStateFlow<Map<String, String>>(emptyMap())
+    val noCommentsLeftMessageMap: StateFlow<Map<String, String>> = _noCommentsLeftMessageMap.asStateFlow()
+
+    fun startTaskTimer(taskId: String, expiryTimestampMs: Long) {
+        if (taskId.isBlank() || expiryTimestampMs <= 0L) return
+        _activeClaimExpiryMap.value = _activeClaimExpiryMap.value + (taskId to expiryTimestampMs)
+        _activeTaskTimers.value = _activeTaskTimers.value + (taskId to expiryTimestampMs)
+    }
+
+    fun stopTaskTimer(taskId: String) {
+        _activeClaimExpiryMap.value = _activeClaimExpiryMap.value - taskId
+        _activeTaskTimers.value = _activeTaskTimers.value - taskId
+    }
+
+    fun clearNoCommentsLeftMessage(taskId: String) {
+        _noCommentsLeftMessageMap.value = _noCommentsLeftMessageMap.value - taskId
+    }
+
+    fun startListeningToTaskRealtime(taskId: String) {
+        if (taskId.isBlank() || activeTaskListeners.containsKey(taskId)) return
+        val listener = firestoreDb.collection("tasks").document(taskId).addSnapshotListener { snap, err ->
+            if (err != null || snap == null || !snap.exists()) return@addSnapshotListener
+            val nowMs = System.currentTimeMillis()
+            val items = com.taskgullak.app.data.repository.TaskCommentClaimRepository.parseCommentItemsFromSnap(snap, taskId, nowMs)
+            val waitingQueue = com.taskgullak.app.data.repository.TaskCommentClaimRepository.parseWaitingQueueFromSnap(snap)
+
+            val isInactive = snap.getBoolean("active") == false ||
+                snap.getBoolean("isActive") == false ||
+                snap.getString("status")?.equals("paused", ignoreCase = true) == true ||
+                snap.getString("status")?.equals("exhausted", ignoreCase = true) == true
+
+            val isExhaustedPool = snap.getBoolean("noCommentsLeft") == true || items.isPoolPermanentlyExhausted()
+
+            val currentUserEmailStr = (profileState.value as? UiState.Success<UserProfile?>)?.data?.email ?: initialEmail
+            val variants = com.taskgullak.app.data.model.buildUserIdVariants(currentUserId, currentUserEmailStr)
+
+            val claimedItem = items.firstOrNull { item ->
+                (item.assignedUser in variants && !item.isClaimExpired(nowMs) && (item.status.equals("claimed", ignoreCase = true) || item.status.equals("reserved", ignoreCase = true))) ||
+                ((item.status.equals("reserved_bulk", ignoreCase = true) || item.status.equals("taken", ignoreCase = true)) && item.assignedUser in variants)
+            }
+
+            if (claimedItem != null) {
+                _claimedCommentsMap.value = _claimedCommentsMap.value + (taskId to claimedItem)
+                _waitingListMap.value = _waitingListMap.value - taskId
+                if (claimedItem.assignedUser in variants && claimedItem.claimExpiresAtMillis > nowMs) {
+                    startTaskTimer(taskId, claimedItem.claimExpiresAtMillis)
+                }
+            } else if (isInactive || isExhaustedPool) {
+                _claimedCommentsMap.value = _claimedCommentsMap.value - taskId
+                _waitingListMap.value = _waitingListMap.value - taskId
+                stopTaskTimer(taskId)
+                _noCommentsLeftMessageMap.value = _noCommentsLeftMessageMap.value +
+                    (taskId to "No comments left — All comments for this task have been completed or reserved.")
+            } else {
+                stopTaskTimer(taskId)
+                val posIdx = waitingQueue.indexOfFirst { it.userId == currentUserId }
+                if (posIdx >= 0) {
+                    _waitingListMap.value = _waitingListMap.value + (taskId to Pair(posIdx + 1, waitingQueue.size))
+                    _claimedCommentsMap.value = _claimedCommentsMap.value - taskId
+                } else {
+                    _claimedCommentsMap.value = _claimedCommentsMap.value - taskId
+                    _waitingListMap.value = _waitingListMap.value - taskId
+                }
+            }
+        }
+        activeTaskListeners[taskId] = listener
+    }
+
+    fun stopListeningToTaskRealtime(taskId: String) {
+        activeTaskListeners.remove(taskId)?.remove()
+    }
 
     fun claimCommentForTask(
         task: com.taskgullak.app.data.model.AvailableTask,
         onResult: (com.taskgullak.app.data.model.TaskCommentItem?, String?) -> Unit = { _, _ -> }
     ) {
         viewModelScope.launch {
-            val res = commentClaimRepo.claimAvailableComment(task.id, currentUserId)
-            val item = res.getOrNull()
-            if (item != null) {
+            startListeningToTaskRealtime(task.id)
+            val res = commentClaimRepo.claimCommentDetailed(task.id, currentUserId)
+            val claimRes = res.getOrNull()
+            if (claimRes is com.taskgullak.app.data.model.ClaimResult.Success) {
+                val item = claimRes.comment
                 _claimedCommentsMap.value = _claimedCommentsMap.value + (task.id to item)
+                _waitingListMap.value = _waitingListMap.value - task.id
+                val nowMs = System.currentTimeMillis()
+                val expiryTimestampMs = if (item.claimExpiresAtMillis > nowMs) {
+                    item.claimExpiresAtMillis
+                } else if (claimRes.remainingMillis > 0L) {
+                    nowMs + claimRes.remainingMillis
+                } else {
+                    nowMs + (15 * 60 * 1000L)
+                }
+                startTaskTimer(task.id, expiryTimestampMs)
                 onResult(item, null)
+            } else if (claimRes is com.taskgullak.app.data.model.ClaimResult.WaitingList) {
+                _waitingListMap.value = _waitingListMap.value + (task.id to Pair(claimRes.position, claimRes.totalWaiting))
+                _claimedCommentsMap.value = _claimedCommentsMap.value - task.id
+                stopTaskTimer(task.id)
+                onResult(null, "WAITING_LIST")
             } else {
                 val err = res.exceptionOrNull()?.message ?: "No comment available right now"
-                if (err.contains("No comment available", ignoreCase = true)) {
-                    val emptyItem = com.taskgullak.app.data.model.TaskCommentItem(
-                        id = "empty_${task.id}",
-                        commentText = "No comment available right now",
-                        status = "unavailable"
-                    )
-                    _claimedCommentsMap.value = _claimedCommentsMap.value + (task.id to emptyItem)
-                }
+                stopTaskTimer(task.id)
                 onResult(null, err)
             }
         }
@@ -894,6 +1008,10 @@ class HomeViewModel(
         viewModelScope.launch {
             commentClaimRepo.releaseCommentIfUnsubmitted(taskId, commentId, currentUserId)
             _claimedCommentsMap.value = _claimedCommentsMap.value - taskId
+            _waitingListMap.value = _waitingListMap.value - taskId
+            stopTaskTimer(taskId)
+            _noCommentsLeftMessageMap.value = _noCommentsLeftMessageMap.value +
+                (taskId to "No comments available / Timer ended — Please apply again")
         }
     }
 
@@ -904,6 +1022,7 @@ class HomeViewModel(
         onResult: (Boolean, String?) -> Unit = { _, _ -> }
     ) {
         viewModelScope.launch {
+            stopTaskTimer(task.id)
             val profile = (profileState.value as? UiState.Success<UserProfile?>)?.data
             val userName = profile?.fullName?.ifBlank { profile.username } ?: initialDisplayName
             val userEmail = profile?.email ?: initialEmail
@@ -1036,6 +1155,12 @@ class HomeViewModel(
                 }
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        activeTaskListeners.values.forEach { it.remove() }
+        activeTaskListeners.clear()
     }
 
     private companion object {

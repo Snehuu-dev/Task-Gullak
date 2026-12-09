@@ -166,6 +166,31 @@ class NotificationReceiver : BroadcastReceiver() {
                 ?: data["type"]?.takeIf { it.isNotBlank() }
                 ?: "fcm_push"
 
+            val blockedUserIds = data["blockedUserIds"]?.split(",")?.map { it.trim() }.orEmpty()
+            val excludedUserIds = data["excludedUserIds"]?.split(",")?.map { it.trim() }.orEmpty()
+            val targetUserId = data["targetUserId"] ?: data["targetUser"] ?: "all"
+            val allowedUserIds = data["allowedUserIds"]?.split(",")?.map { it.trim() }.orEmpty()
+            val testerUserIds = data["testerUserIds"]?.split(",")?.map { it.trim() }.orEmpty()
+            val testerEmails = data["testerEmails"]?.split(",")?.map { it.trim() }.orEmpty()
+            val testerOnly = data["testerOnly"] == "1" || data["testNotice"] == "1"
+            val excludeBulkUsers = data["excludeBulkUsers"] == "1" || data["excludeBulk"] == "1"
+
+            if (!TaskGullakNotificationHelper.isNotificationAllowedForUser(
+                    context = appContext,
+                    blockedUserIds = blockedUserIds,
+                    excludedUserIds = excludedUserIds,
+                    targetUserId = targetUserId,
+                    allowedUserIds = allowedUserIds,
+                    testerUserIds = testerUserIds,
+                    testerEmails = testerEmails,
+                    testerOnly = testerOnly,
+                    excludeBulkUsers = excludeBulkUsers
+                )
+            ) {
+                Log.d(TAG, "Notification suppressed: user blocked or not targeted")
+                return
+            }
+
             // BULK RULE: admin-broadcast pushes are shown to Bulk users ONLY when flagged as Test-Mode notices.
             if (data["fromBroadcast"] == "1" && data["testNotice"] != "1" &&
                 TaskGullakNotificationHelper.isBulkModeOn(appContext)) {

@@ -63,51 +63,28 @@ fun OfferDetailScreen(
         com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
     }
 
-    var remainingSeconds by remember(claimedComment?.id, claimedComment?.claimExpiresAtMillis, task.id, userId) {
-        val exp = claimedComment?.claimExpiresAtMillis ?: 0L
-        val localStartMs = prefs.getLong("start_ms_${userId}_${task.id}", 0L)
-        val durationSecs = task.durationMinutes.coerceAtLeast(1) * 60L
-        val diff = if (exp > 0L) {
-            ((exp - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
-        } else if (localStartMs > 0L) {
-            val elapsed = (System.currentTimeMillis() - localStartMs) / 1000L
-            (durationSecs - elapsed).coerceAtLeast(0L)
-        } else {
-            durationSecs
-        }
-        mutableLongStateOf(diff)
+    var remainingMillis by remember(claimedComment?.claimExpiresAtMillis) {
+        mutableLongStateOf(((claimedComment?.claimExpiresAtMillis ?: 0L) - System.currentTimeMillis()).coerceAtLeast(0L))
     }
-
-    val localStart = remember(userId, task.id) { prefs.getLong("start_ms_${userId}_${task.id}", 0L) }
-    val isTimerRunning = (claimedComment != null && claimedComment.claimExpiresAtMillis > 0L) ||
-        (localStart > 0L && submissionStatus == null)
-
-    // Countdown tick for this specific claimed comment or local timer
-    LaunchedEffect(claimedComment?.id, localStart, isTimerRunning) {
-        if (isTimerRunning) {
-            val durationSecs = task.durationMinutes.coerceAtLeast(1) * 60L
-            while (remainingSeconds > 0L) {
-                delay(1000L)
-                val exp = claimedComment?.claimExpiresAtMillis ?: 0L
-                val startMs = prefs.getLong("start_ms_${userId}_${task.id}", 0L)
-                val updated = if (exp > 0L) {
-                    ((exp - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
-                } else if (startMs > 0L) {
-                    val elapsed = (System.currentTimeMillis() - startMs) / 1000L
-                    (durationSecs - elapsed).coerceAtLeast(0L)
-                } else {
-                    0L
+    LaunchedEffect(claimedComment?.id, claimedComment?.claimExpiresAtMillis) {
+        val expiry = claimedComment?.claimExpiresAtMillis ?: 0L
+        if (expiry <= 0L) return@LaunchedEffect
+        while (true) {
+            val left = (expiry - System.currentTimeMillis()).coerceAtLeast(0L)
+            remainingMillis = left
+            if (left <= 0L) {
+                if (claimedComment != null) {
+                    onTimerExpiredRelease(claimedComment)
                 }
-                remainingSeconds = updated
+                break
             }
-            if (remainingSeconds == 0L && claimedComment != null) {
-                onTimerExpiredRelease(claimedComment)
-            }
+            kotlinx.coroutines.delay(1000L)
         }
     }
 
-    val mm = (remainingSeconds / 60L).toString().padStart(2, '0')
-    val ss = (remainingSeconds % 60L).toString().padStart(2, '0')
+    val totalSecs = remainingMillis / 1000L
+    val mm = (totalSecs / 60L).toString().padStart(2, '0')
+    val ss = (totalSecs % 60L).toString().padStart(2, '0')
 
     Column(
         modifier = Modifier
@@ -271,7 +248,7 @@ fun OfferDetailScreen(
                 }
 
                 // Animated Countdown Timer Pill (Normal Mode Only)
-                if (!task.modeType.equals("BULK", ignoreCase = true)) {
+                if (!task.modeType.equals("BULK", ignoreCase = true) && claimedComment != null && remainingMillis > 0L) {
                     AppTimerPill(
                         displayTime = "$mm:$ss",
                         isOn = true

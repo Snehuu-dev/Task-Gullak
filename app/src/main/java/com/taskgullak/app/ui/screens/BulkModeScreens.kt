@@ -117,7 +117,20 @@ internal fun BulkAccessOffersScreenContent(
             fontSize = 16.sp
         )
 
-        if (availableTasks.isEmpty()) {
+        val visibleBulkTasks = remember(availableTasks) {
+            availableTasks.filter { task ->
+                // Rule 4: Force Paused -> MUST immediately disappear for 100% of users
+                if (task.forcePaused || task.pauseMode.equals("force", ignoreCase = true)) return@filter false
+
+                // Rule 4: Normal Paused -> ONLY show to Bulk users holding unsubmitted reserved comments
+                if (!task.status.equals("active", ignoreCase = true)) {
+                    return@filter task.reservedBulkCount > 0
+                }
+                true
+            }
+        }
+
+        if (visibleBulkTasks.isEmpty()) {
             Card(
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -128,7 +141,7 @@ internal fun BulkAccessOffersScreenContent(
                 }
             }
         } else {
-            availableTasks.forEach { task ->
+            visibleBulkTasks.forEach { task ->
                 val currentReqCount = requestedCountMap[task.id] ?: maxAllowedCount.coerceAtMost(4).coerceAtLeast(1)
 
                 Card(
@@ -252,23 +265,41 @@ internal fun BulkAccessOffersScreenContent(
                                 }
                                 activeBulkTask = task
                                 onAllocateBulkComments(task, currentReqCount)
-                                val fallbackComments = listOf(
-                                    "Best app experience! Very fast, clean interface and super helpful features.",
-                                    "Awesome application, easy to navigate and very smooth performance.",
-                                    "Highly recommended app! Super clean UI and great reward system.",
-                                    "Really useful app with great design and responsive features. Loving it!"
-                                )
-                                activeAllocations = (1..currentReqCount).map { idx ->
-                                    val cText = task.commentsList.getOrNull(idx - 1)
-                                        ?: task.assignedComment.takeIf { it.isNotBlank() && idx == 1 }
-                                        ?: fallbackComments[(idx - 1) % fallbackComments.size]
-                                    BulkCommentAllocation(
-                                        id = "alloc_${task.id}_${idx}_${System.currentTimeMillis()}",
-                                        userId = "",
-                                        offerId = task.id,
-                                        commentText = cText,
-                                        deviceIndex = idx
-                                    )
+                                val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                                val variants = com.taskgullak.app.data.model.buildUserIdVariants(currentUserUid)
+                                val myReservedItems = task.commentItems.filter {
+                                    (it.status.equals("reserved_bulk", ignoreCase = true) || it.status.equals("taken", ignoreCase = true)) &&
+                                    it.assignedUser in variants &&
+                                    !it.status.equals("submitted", ignoreCase = true) &&
+                                    it.submittedAtMillis == 0L
+                                }
+                                activeAllocations = if (myReservedItems.isNotEmpty()) {
+                                    myReservedItems.take(currentReqCount).mapIndexed { idx, item ->
+                                        BulkCommentAllocation(
+                                            id = "alloc_${task.id}_${item.id}_${idx + 1}",
+                                            userId = currentUserUid,
+                                            offerId = task.id,
+                                            commentId = item.id,
+                                            commentText = item.commentText,
+                                            deviceIndex = idx + 1
+                                        )
+                                    }
+                                } else {
+                                    (1..currentReqCount).map { idx ->
+                                        val item = task.commentItems.getOrNull(idx - 1)
+                                        val cText = item?.commentText?.ifBlank { null }
+                                            ?: task.commentsList.getOrNull(idx - 1)
+                                            ?: task.assignedComment.takeIf { it.isNotBlank() && idx == 1 }
+                                            ?: "Best app experience! Very fast, clean interface and super helpful features."
+                                        BulkCommentAllocation(
+                                            id = "alloc_${task.id}_${item?.id.orEmpty()}_$idx",
+                                            userId = currentUserUid,
+                                            offerId = task.id,
+                                            commentId = item?.id.orEmpty(),
+                                            commentText = cText,
+                                            deviceIndex = idx
+                                        )
+                                    }
                                 }
                             },
                             shape = RoundedCornerShape(12.dp),
