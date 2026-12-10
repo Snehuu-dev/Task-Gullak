@@ -3,8 +3,11 @@ package com.taskgullak.app.ui.screens
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import com.taskgullak.app.data.remote.FirebaseEmailDispatchService.MultiAccountDeviceViolation
+import com.taskgullak.app.data.remote.FirebaseEmailDispatchService.buildDeleteAccountWebsiteUrl
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -209,7 +212,8 @@ fun onGoogleSignInClicked(
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {},
-    onRequirePasswordSetup: (PendingGooglePasswordSetup) -> Unit = {}
+    onRequirePasswordSetup: (PendingGooglePasswordSetup) -> Unit = {},
+    onMultiAccountViolation: (MultiAccountDeviceViolation) -> Unit = {}
 ) {
     val clientId = try {
         context.getString(R.string.default_web_client_id)
@@ -238,6 +242,11 @@ fun onGoogleSignInClicked(
                 val existsInDb = FirebaseEmailDispatchService.checkGoogleEmailAccountExistsInDatabase(context, extractedEmail)
 
                 if (existsInDb) {
+                    val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(context, extractedEmail)
+                    if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                        onMultiAccountViolation(multiViolation)
+                        return@launch
+                    }
                     // One Gmail per phone: block any other Gmail on a bound device (Google login path)
                     val deviceErr = FirebaseEmailDispatchService.checkSingleAccountPerPhoneRule(context, extractedEmail)
                     if (deviceErr != null) {
@@ -366,6 +375,7 @@ fun LoginScreen(
     var isLoginLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
     var pendingGoogleSetup by remember { mutableStateOf<PendingGooglePasswordSetup?>(null) }
+    var activeMultiAccountViolation by remember { mutableStateOf<MultiAccountDeviceViolation?>(null) }
 
     // Rate-limit guard from login.js (MAX_FAILED_ATTEMPTS = 5, LOCKOUT_TIME_MS = 15 min)
     var failedAttempts by remember { mutableIntStateOf(0) }
@@ -406,6 +416,10 @@ fun LoginScreen(
             onRequirePasswordSetup = { setup ->
                 isGoogleLoading = false
                 pendingGoogleSetup = setup
+            },
+            onMultiAccountViolation = { violation ->
+                isGoogleLoading = false
+                activeMultiAccountViolation = violation
             }
         )
     }
@@ -462,6 +476,18 @@ fun LoginScreen(
 
             failedAttempts = 0
             lockoutUntil = 0L
+
+            val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(
+                context = context,
+                candidateEmail = cleanEmail
+            )
+            if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                runCatching { FirebaseAuth.getInstance().signOut() }
+                FirebaseEmailDispatchService.setUserLoggedIn(context, false)
+                isLoginLoading = false
+                activeMultiAccountViolation = multiViolation
+                return@launch
+            }
 
             // ONE GMAIL PER PHONE: checked first. signInEmailAccount already created a Firebase session, so a blocked
             // Gmail MUST be signed out here - otherwise the app would auto-enter Home with it on the next launch.
@@ -818,6 +844,13 @@ if (activeGoogleSetup != null) {
 }
         }
     }
+
+    if (activeMultiAccountViolation != null) {
+        MultiAccountDeviceBoundDialog(
+            violation = activeMultiAccountViolation!!,
+            onDismiss = { activeMultiAccountViolation = null }
+        )
+    }
 }
 
 /**
@@ -867,6 +900,7 @@ fun SignupScreen(
     var isSignupLoading by remember { mutableStateOf(false) }
     var isGoogleLoading by remember { mutableStateOf(false) }
     var pendingGoogleSetup by remember { mutableStateOf<PendingGooglePasswordSetup?>(null) }
+    var activeMultiAccountViolation by remember { mutableStateOf<MultiAccountDeviceViolation?>(null) }
 
     // Exact password complexity check from signup.js
     fun checkPasswordComplexity(pwd: String): String? {
@@ -914,6 +948,16 @@ fun SignupScreen(
 
         isSignupLoading = true
         coroutineScope.launch {
+            val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(
+                context = context,
+                candidateEmail = cleanEmail
+            )
+            if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                isSignupLoading = false
+                activeMultiAccountViolation = multiViolation
+                return@launch
+            }
+
             // 2b. Single Account Per Phone Check (1 device = 1 account)
             val singleDeviceErr = FirebaseEmailDispatchService.checkSingleAccountPerPhoneRule(
                 context = context,
@@ -1384,6 +1428,13 @@ fun SignupScreen(
             }
             }
         }
+    }
+
+    if (activeMultiAccountViolation != null) {
+        MultiAccountDeviceBoundDialog(
+            violation = activeMultiAccountViolation!!,
+            onDismiss = { activeMultiAccountViolation = null }
+        )
     }
 }
 
@@ -1858,6 +1909,7 @@ private fun GooglePasswordSetupCard(
     var passwordError by remember { mutableStateOf<String?>(null) }
     var confirmPasswordError by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var activeMultiAccountViolation by remember { mutableStateOf<MultiAccountDeviceViolation?>(null) }
 
     fun handleConfirmPassword() {
         if (isSaving) return
@@ -1886,6 +1938,16 @@ private fun GooglePasswordSetupCard(
 
         isSaving = true
         coroutineScope.launch {
+            val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(
+                context = context,
+                candidateEmail = setup.email
+            )
+            if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                isSaving = false
+                activeMultiAccountViolation = multiViolation
+                return@launch
+            }
+
             val singleDeviceErr = FirebaseEmailDispatchService.checkSingleAccountPerPhoneRule(
                 context = context,
                 candidateEmail = setup.email,
@@ -2128,6 +2190,13 @@ private fun GooglePasswordSetupCard(
                 )
             }
         }
+    }
+
+    if (activeMultiAccountViolation != null) {
+        MultiAccountDeviceBoundDialog(
+            violation = activeMultiAccountViolation!!,
+            onDismiss = { activeMultiAccountViolation = null }
+        )
     }
 }
 
@@ -2447,6 +2516,141 @@ private fun PhoneOtpVerificationSection(
             )
         }
     }
+}
+
+@Composable
+fun MultiAccountDeviceBoundDialog(
+    violation: MultiAccountDeviceViolation,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(20.dp),
+        containerColor = Color.White,
+        icon = {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFFEF2F2)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("📱", fontSize = 26.sp)
+            }
+        },
+        title = {
+            Text(
+                text = "Device Bound to ${violation.totalAccountsCount} Accounts",
+                fontFamily = PoppinsFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 17.sp,
+                color = Color(0xFF1E293B),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Your device is bound with ${violation.totalAccountsCount} accounts. To continue using Task Gullak on this device, you must delete ${violation.mustDeleteCount} account(s) on our website so only 1 account remains.",
+                    fontFamily = InterFontFamily,
+                    fontSize = 13.sp,
+                    color = Color(0xFF475569),
+                    lineHeight = 18.sp
+                )
+
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF8FAFC),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Detected Bound Accounts:",
+                            fontFamily = PoppinsFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 12.sp,
+                            color = Color(0xFF334155)
+                        )
+                        violation.boundEmails.forEachIndexed { index, email ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${index + 1}. $email",
+                                    fontFamily = InterFontFamily,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF1E293B),
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = "Delete →",
+                                    fontFamily = PoppinsFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFFDC2626),
+                                    modifier = Modifier
+                                        .clickable {
+                                            val url = buildDeleteAccountWebsiteUrl(violation.deviceId, violation.boundEmails, email)
+                                            runCatching {
+                                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                                            }
+                                        }
+                                        .padding(horizontal = 4.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(violation.deleteWebsiteUrl)))
+                    }
+                },
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Go to Website & Delete (${violation.mustDeleteCount}) Account(s)",
+                    fontFamily = PoppinsFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = Color.White
+                )
+            }
+        },
+        dismissButton = {
+            androidx.compose.material3.OutlinedButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "Close",
+                    fontFamily = PoppinsFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = Color(0xFF64748B)
+                )
+            }
+        }
+    )
 }
 
 

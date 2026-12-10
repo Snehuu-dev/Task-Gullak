@@ -2,6 +2,7 @@ package com.taskgullak.app.data.remote
 
 import android.app.Activity
 import android.content.Context
+import android.net.Uri
 import android.provider.Settings
 import android.util.Log
 import com.taskgullak.app.R
@@ -1635,74 +1636,129 @@ object FirebaseEmailDispatchService {
                clean.contains("admin")
     }
 
-    /**
-     * Enforces the "1 Account Per Phone" rule when creating an account or setting up a password.
-     * Checks both local cache AND Firestore `device_accounts` and `users` collections.
-     * Returns null if allowed, or an error message if another account is already bound to this phone.
-     * Admin emails (snehkumarverma2011, justbothai@gmail.com, fxsinufilm@gmail.com) are exempt.
-     */
-    suspend fun checkSingleAccountPerPhoneRule(
-        context: Context,
-        candidateEmail: String,
-        candidatePhoneE164: String = ""
-    ): String? = withContext(Dispatchers.IO) {
-        val cleanCandidateEmail = candidateEmail.trim().lowercase()
-        if (cleanCandidateEmail.isBlank() || isExemptAdminAccount(cleanCandidateEmail)) return@withContext null
+const val DELETE_ACCOUNT_WEBSITE_URL = "https://taskgullak.space/delete-account.html"
 
-        val deviceId = getDeviceHardwareId(context)
-        if (deviceId.isBlank() || deviceId == "taskgullak_android_device") return@withContext null
+data class MultiAccountDeviceViolation(
+    val deviceId: String = "",
+    val boundEmails: List<String> = emptyList(),
+    val totalAccountsCount: Int = 0,
+    val mustDeleteCount: Int = 0,
+    val message: String = "",
+    val deleteWebsiteUrl: String = DELETE_ACCOUNT_WEBSITE_URL
+)
 
-        val db = resolveFirestoreInstance(context)
+fun buildDeleteAccountWebsiteUrl(
+    deviceId: String,
+    boundEmails: List<String>,
+    targetEmail: String = ""
+): String {
+    val cleanDevice = Uri.encode(deviceId.trim())
+    val emailsStr = Uri.encode(boundEmails.map { it.trim().lowercase() }.distinct().joinToString(","))
+    val mustDelete = (boundEmails.distinct().size - 1).coerceAtLeast(1)
+    val targetStr = Uri.encode(targetEmail.trim().lowercase())
+    val baseUrl = DELETE_ACCOUNT_WEBSITE_URL.trimEnd('/')
+    return "$baseUrl?deviceId=$cleanDevice&emails=$emailsStr&mustDelete=$mustDelete&target=$targetStr"
+}
 
-        // 1. Check local SharedPreferences cache first
-        val localOwnerEmail = getDeviceOwnerEmail(context)
-        if (localOwnerEmail.isNotBlank() && localOwnerEmail != cleanCandidateEmail && !isExemptAdminAccount(localOwnerEmail)) {
-            return@withContext "This device is bound to account ($localOwnerEmail). Only 1 account per device is allowed."
+fun purgeLocalDeletedEmails(context: Context, deletedEmails: List<String>) {
+    if (deletedEmails.isEmpty()) return
+    val prefs = context.applicationContext.getSharedPreferences(PREFS_EMAIL_AUTH, Context.MODE_PRIVATE)
+    val currentOwner = prefs.getString(KEY_DEVICE_OWNER_EMAIL, "").orEmpty().trim().lowercase()
+    val normalizedDeleted = deletedEmails.map { it.trim().lowercase() }
+    if (currentOwner in normalizedDeleted) {
+        prefs.edit().remove(KEY_DEVICE_OWNER_EMAIL).apply()
+    }
+}
+
+suspend fun inspectDeviceMultiAccountBinding(
+    context: Context,
+    candidateEmail: String,
+    candidatePhoneE164: String = ""
+): MultiAccountDeviceViolation? = withContext(Dispatchers.IO) {
+    val cleanCandidateEmail = candidateEmail.trim().lowercase()
+    val deviceId = getDeviceHardwareId(context)
+    if (deviceId.isBlank() || deviceId == "taskgullak_android_device") return@withContext null
+
+    val db = resolveFirestoreInstance(context)
+    val deviceDocRef = db.collection("device_accounts").document(deviceId)
+
+    // Fetch device_accounts/{deviceId} using Source.SERVER first so website deletions reflect immediately
+    val deviceSnap = runCatching { deviceDocRef.get(com.google.firebase.firestore.Source.SERVER).await() }
+        .getOrNull() ?: runCatching { deviceDocRef.get().await() }.getOrNull()
+
+    val deletedEmails = (deviceSnap?.get("deletedEmails") as? List<*>)
+        ?.mapNotNull { it?.toString()?.trim()?.lowercase() }
+        .orEmpty()
+    val boundEmailsFromDoc = (deviceSnap?.get("boundEmails") as? List<*>)
+        ?.mapNotNull { it?.toString()?.trim()?.lowercase() }
+        .orEmpty()
+    val ownerEmail = deviceSnap?.getString("ownerEmail").orEmpty().trim().lowercase()
+
+    // Read deletedEmails from device_accounts/{deviceId} and purge from local SharedPreferences
+    if (deletedEmails.isNotEmpty()) {
+        purgeLocalDeletedEmails(context, deletedEmails)
+    }
+
+    // Fetch users (where deviceId == deviceId) using Source.SERVER first
+    val usersSnap = runCatching {
+        db.collection("users").whereEqualTo("deviceId", deviceId).get(com.google.firebase.firestore.Source.SERVER).await()
+    }.getOrNull() ?: runCatching {
+        db.collection("users").whereEqualTo("deviceId", deviceId).get().await()
+    }.getOrNull()
+
+    val userEmailsFromQuery = usersSnap?.documents?.mapNotNull { doc ->
+        val mail = doc.getString("email").orEmpty().trim().lowercase()
+        val status = doc.getString("accountStatus").orEmpty().lowercase()
+        val isDeleted = doc.getBoolean("isDeleted") == true
+        if (mail.isNotBlank() && !isDeleted && status != "deleted") mail else null
+    }.orEmpty()
+
+    val localOwner = getDeviceOwnerEmail(context)
+
+    val rawAllEmails = (boundEmailsFromDoc + userEmailsFromQuery + listOf(ownerEmail, localOwner, cleanCandidateEmail))
+        .map { it.trim().lowercase() }
+        .filter { it.isNotBlank() && !isExemptAdminAccount(it) && it !in deletedEmails }
+        .distinct()
+
+    if (rawAllEmails.size <= 1) {
+        if (rawAllEmails.isNotEmpty() && cleanCandidateEmail.isNotBlank()) {
+            bindDeviceToAccount(context, cleanCandidateEmail, candidatePhoneE164)
         }
-
-        // 2. Check Firestore device_accounts collection (persisted in cloud across app data/cache wipes)
-        val deviceDocResult = runCatching {
-            db.collection("device_accounts").document(deviceId).get().await()
-        }
-        if (deviceDocResult.isFailure) {
-            return@withContext "Could not verify this device. Please check your internet connection and try again."
-        }
-        val deviceDocSnap = deviceDocResult.getOrNull()
-
-        if (deviceDocSnap != null && deviceDocSnap.exists()) {
-            val boundEmail = deviceDocSnap.getString("ownerEmail").orEmpty().trim().lowercase()
-            if (boundEmail.isNotBlank() && boundEmail != cleanCandidateEmail && !isExemptAdminAccount(boundEmail)) {
-                bindDeviceToAccount(context, boundEmail, candidatePhoneE164)
-                return@withContext "This device is registered to user ($boundEmail). Only 1 account per device is allowed."
-            }
-        }
-
-        // 3. Fallback check: check Firestore users collection for any user document with this deviceId
-        val usersWithDeviceSnap = runCatching {
-            db.collection("users").whereEqualTo("deviceId", deviceId).limit(5).get().await()
-        }.getOrNull()
-
-        if (usersWithDeviceSnap != null && !usersWithDeviceSnap.isEmpty) {
-            for (doc in usersWithDeviceSnap.documents) {
-                val userEmail = doc.getString("email").orEmpty().trim().lowercase()
-                if (userEmail.isNotBlank() && userEmail != cleanCandidateEmail && !isExemptAdminAccount(userEmail)) {
-                    runCatching {
-                        db.collection("device_accounts").document(deviceId).set(
-                            mapOf(
-                                "deviceId" to deviceId,
-                                "ownerEmail" to userEmail,
-                                "updatedAt" to FieldValue.serverTimestamp()
-                            ),
-                            SetOptions.merge()
-                        )
-                    }
-                    return@withContext "This device is bound to user account ($userEmail). Only 1 account per device is allowed."
-                }
-            }
-        }
-
         return@withContext null
     }
+
+    val total = rawAllEmails.size
+    val mustDelete = total - 1
+    val websiteUrl = buildDeleteAccountWebsiteUrl(deviceId, rawAllEmails, cleanCandidateEmail)
+    val msg = "Multi-Account Device Restriction: Your device is currently bound with $total accounts (${rawAllEmails.joinToString(", ")}). To continue using Task Gullak, you must delete $mustDelete account(s) on our website so only 1 account remains on this device."
+
+    MultiAccountDeviceViolation(
+        deviceId = deviceId,
+        boundEmails = rawAllEmails,
+        totalAccountsCount = total,
+        mustDeleteCount = mustDelete,
+        message = msg,
+        deleteWebsiteUrl = websiteUrl
+    )
+}
+
+/**
+ * Enforces the "1 Account Per Phone" rule when creating an account or setting up a password.
+ * Checks both local cache AND Firestore `device_accounts` and `users` collections.
+ * Returns null if allowed, or an error message if another account is already bound to this phone.
+ * Admin emails are exempt.
+ */
+suspend fun checkSingleAccountPerPhoneRule(
+    context: Context,
+    candidateEmail: String,
+    candidatePhoneE164: String = ""
+): String? = withContext(Dispatchers.IO) {
+    val cleanCandidateEmail = candidateEmail.trim().lowercase()
+    if (cleanCandidateEmail.isBlank() || isExemptAdminAccount(cleanCandidateEmail)) return@withContext null
+
+    val violation = inspectDeviceMultiAccountBinding(context, cleanCandidateEmail, candidatePhoneE164)
+    violation?.message
+}
 
     /**
      * ATOMIC device claim (Firestore transaction). One phone = one Gmail, even after uninstall / clear data / reinstall.
@@ -1782,6 +1838,7 @@ object FirebaseEmailDispatchService {
                     "deviceId" to deviceId,
                     "ownerEmail" to cleanEmail,
                     "ownerPhone" to cleanPhone,
+                    "boundEmails" to FieldValue.arrayUnion(cleanEmail),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ),
                 SetOptions.merge()

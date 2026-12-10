@@ -10,13 +10,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.SystemUpdate
@@ -35,6 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
@@ -362,17 +366,71 @@ fun InAppUpdateHandler(
     // Silent Automatic Background Download vs Mandatory Immediate Flow
     val currentStatus = status
     if (currentStatus is InAppUpdateStatus.UpdateAvailable) {
-        LaunchedEffect(currentStatus) {
-            if (activity != null) {
-                Log.d("InAppUpdateHandler", "Update available. Automatically starting background update flow.")
-                controller.startUpdateFlow(
-                    activity = activity,
-                    appUpdateInfo = currentStatus.appUpdateInfo,
-                    isImmediate = currentStatus.isImmediate,
-                    launcher = launcher
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { /* Non-dismissible compulsory update */ },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = androidx.compose.ui.graphics.Color.White,
+            icon = {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(androidx.compose.ui.graphics.Color(0xFFEEF2FF)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("🚀", fontSize = 28.sp)
+                }
+            },
+            title = {
+                Text(
+                    text = RemoteConfigManager.getUpdateTitle(),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    color = androidx.compose.ui.graphics.Color(0xFF1E1B4B),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
                 )
-            }
-        }
+            },
+            text = {
+                Text(
+                    text = RemoteConfigManager.getUpdateMessage(),
+                    fontSize = 13.5.sp,
+                    color = androidx.compose.ui.graphics.Color(0xFF475569),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    lineHeight = 19.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (activity != null) {
+                            controller.startUpdateFlow(
+                                activity = activity,
+                                appUpdateInfo = currentStatus.appUpdateInfo,
+                                isImmediate = true,
+                                launcher = launcher
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = androidx.compose.ui.graphics.Color(0xFF6366F1)),
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp)
+                ) {
+                    Text(
+                        text = "Update Now",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            },
+            properties = androidx.compose.ui.window.DialogProperties(
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false
+            )
+        )
     }
 
     Box(modifier = Modifier) {

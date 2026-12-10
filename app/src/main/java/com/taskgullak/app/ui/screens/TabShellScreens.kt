@@ -1784,17 +1784,23 @@ internal fun OffersTabShellContent(
                 onDismiss = { activeTaskForProof = null; activeAllocations = null },
                 onSubmit = { proofMsg, screenshotB64 ->
                     val submittedTask = currentTask
-                    val cComment = claimedComment
+                    val currentUidStr = userProfile?.userId.orEmpty().ifBlank { currentAuthUid }
+                    val userEmailStr = userProfile?.email.orEmpty().ifBlank { currentAuthEmail }
+                    val nowMs = System.currentTimeMillis()
+                    val fallbackComment = claimedComment
+                        ?: currentTask.commentItems.getActiveClaimsForUser(currentUidStr, userEmailStr, nowMs).firstOrNull()
+                        ?: currentTask.commentItems.firstOrNull { it.isAvailableForPool(nowMs) }
+
                     activeTaskForProof = null
                     scope.launch {
                         delay(120)
                         celebratedSubmittedTask = Pair(submittedTask, null)
                     }
 
-                    if (cComment != null) {
-                        onSubmitTaskProofWithClaim(submittedTask, cComment, screenshotB64) { success, _ ->
+                    if (fallbackComment != null) {
+                        onSubmitTaskProofWithClaim(submittedTask, fallbackComment, screenshotB64) { success, _ ->
                             if (success && celebratedSubmittedTask?.first?.id == submittedTask.id) {
-                                celebratedSubmittedTask = Pair(submittedTask, null) // or Ai result
+                                celebratedSubmittedTask = Pair(submittedTask, null)
                             }
                         }
                     } else {
