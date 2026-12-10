@@ -99,7 +99,8 @@ internal fun TaskDetailsFullScreenModal(
     onDismiss: () -> Unit,
     onSubmit: (proofMessage: String, screenshotBase64: String) -> Unit
 ) {
-    val isExhaustedNoClaim = claimedComment == null &&
+    val hasBulkAllocations = !activeAllocations.isNullOrEmpty()
+    val isExhaustedNoClaim = claimedComment == null && !hasBulkAllocations &&
         (task.noCommentsLeft || task.commentItems.isPoolPermanentlyExhausted() || !task.status.equals("active", ignoreCase = true))
 
     val showExhaustedDialog = !noCommentsLeftMessage.isNullOrBlank() || isExhaustedNoClaim
@@ -347,12 +348,21 @@ internal fun TaskDetailsFullScreenModal(
                             horizontalAlignment = Alignment.End,
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            val effectiveClaimForTimer = claimedComment ?: activeAllocations?.firstOrNull()?.let { alloc ->
+                                com.taskgullak.app.data.model.TaskCommentItem(
+                                    id = alloc.commentId.ifBlank { alloc.id },
+                                    taskId = task.id,
+                                    commentText = alloc.commentText,
+                                    claimExpiresAtMillis = System.currentTimeMillis() + (task.durationMinutes * 60_000L)
+                                )
+                            }
+
                             val (_, modalLiveRemainingSecs, _) = rememberTaskTimerAndComment(
                                 context = LocalContext.current,
                                 task = task,
-                                claimedCommentText = claimedComment?.commentText.orEmpty(),
-                                claimExpiresAtMillis = claimedComment?.claimExpiresAtMillis ?: 0L,
-                                claimedCommentId = claimedComment?.id.orEmpty(),
+                                claimedCommentText = effectiveClaimForTimer?.commentText.orEmpty(),
+                                claimExpiresAtMillis = effectiveClaimForTimer?.claimExpiresAtMillis ?: 0L,
+                                claimedCommentId = effectiveClaimForTimer?.id.orEmpty(),
                                 onTimerExpired = onTimerExpiredRelease
                             )
 
@@ -363,7 +373,7 @@ internal fun TaskDetailsFullScreenModal(
                             val totalDurationSecs = rawTotalDuration.toFloat()
                             val timerProgress = (modalLiveRemainingSecs.toFloat() / totalDurationSecs).coerceIn(0f, 1f)
 
-                            val showTimerPill = !isBulkMode && !task.modeType.equals("BULK", ignoreCase = true) && claimedComment != null && modalLiveRemainingSecs > 0L
+                            val showTimerPill = (effectiveClaimForTimer != null || !activeAllocations.isNullOrEmpty()) && modalLiveRemainingSecs > 0L
                             if (showTimerPill) {
                                 AppTimerPill(
                                     displayTime = timerDisplay,

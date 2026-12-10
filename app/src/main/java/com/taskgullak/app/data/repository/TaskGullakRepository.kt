@@ -1443,12 +1443,16 @@ class TaskGullakRepository(
                         }
                     }
 
+                    val userVariants = com.taskgullak.app.data.model.buildUserIdVariants(uid, userEmail)
                     var hasUpdatedComments = false
                     val updatedItems = rawItems.map { item ->
-                        if ((item.assignedUser == uid && item.status.equals("reserved", ignoreCase = true)) || (item.commentText == proofText && !item.status.equals("submitted", ignoreCase = true))) {
+                        val isUserMatch = item.assignedUser in userVariants && !item.status.equals("submitted", ignoreCase = true)
+                        val isTextMatch = item.commentText.trim().equals(proofText.trim(), ignoreCase = true) && !item.status.equals("submitted", ignoreCase = true)
+                        if (isUserMatch || isTextMatch) {
                             hasUpdatedComments = true
                             item.copy(
                                 status = "submitted",
+                                claimExpiresAtMillis = 0L,
                                 submittedAtMillis = System.currentTimeMillis(),
                                 updatedAtMillis = System.currentTimeMillis()
                             )
@@ -1461,13 +1465,13 @@ class TaskGullakRepository(
                     val remainingAvailable = updatedItems.count { it.isAvailableForPool(nowMs) }
                     val currentTaskDone = taskSnap.getLong("completedCount") ?: 0L
                     val totalQty = ((taskSnap.get("totalQuantity") as? Number) ?: (taskSnap.get("total_quantity") as? Number))?.toInt() ?: rawItems.size.coerceAtLeast(1)
-                    val usedQty = ((taskSnap.get("usedQuantity") as? Number) ?: (taskSnap.get("used_quantity") as? Number))?.toInt() ?: 0
-                    val newUsed = (usedQty + 1).coerceAtMost(totalQty)
+                    val occupiedCount = (updatedItems.size - remainingAvailable).coerceAtLeast(0)
+                    val newUsed = if (updatedItems.isNotEmpty()) occupiedCount else (((taskSnap.get("usedQuantity") as? Number) ?: 0).toInt() + 1)
                     val newRem = (totalQty - newUsed).coerceAtLeast(0)
 
-                    val isExhaustedOrNoComments = newRem <= 0 || (rawItems.isNotEmpty() && remainingAvailable <= 0)
-                    val newStatus = if (isExhaustedOrNoComments) "paused" else (taskSnap.getString("status") ?: "active")
-                    val newActive = if (isExhaustedOrNoComments) false else (taskSnap.getBoolean("active") ?: true)
+                    val isAllSubmitted = updatedItems.isNotEmpty() && updatedItems.all { it.status.equals("submitted", ignoreCase = true) || it.submittedAtMillis > 0L }
+                    val newStatus = if (isAllSubmitted) "paused" else (taskSnap.getString("status") ?: "active")
+                    val newActive = if (isAllSubmitted) false else (taskSnap.getBoolean("active") ?: true)
 
                     val taskUpdates = mutableMapOf<String, Any>(
                         "completedCount" to (currentTaskDone + 1L),

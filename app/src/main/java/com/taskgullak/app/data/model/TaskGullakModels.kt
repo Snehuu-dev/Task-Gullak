@@ -444,14 +444,14 @@ data class AdminTask(
             usedQuantity = effectiveUsedQty,
             remainingQuantity = effectiveRemQty,
             status = status.ifBlank { "active" },
-            timerEnabled = if (effectiveModeType.equals("BULK", ignoreCase = true)) false else timerEnabled,
+            timerEnabled = timerEnabled,
             totalCommentsCount = totalComments,
             availableCommentsCount = availableComments,
             blockedUserIds = blockedUserIds,
             waitingUserIds = waitingUserIds,
             waitingQueue = effectiveWaitingQueue,
             commentItems = parsedCommentItems,
-            noCommentsLeft = noCommentsLeft || parsedCommentItems.isPoolPermanentlyExhausted(),
+            noCommentsLeft = parsedCommentItems.isAllSubmitted(),
             forcePaused = forcePaused || pauseMode.equals("force", ignoreCase = true),
             pauseMode = pauseMode.ifBlank { if (forcePaused) "force" else "" },
             isTestMode = isTestMode || isBulkTestMode,
@@ -874,7 +874,7 @@ fun List<TaskCommentItem>.isAllReservedBulkOrSubmitted(): Boolean {
  * meaning there are 0 "available" comments and 0 Normal "claimed" timers that could ever expire.
  */
 fun List<TaskCommentItem>.isPoolPermanentlyExhausted(): Boolean {
-    return isAllReservedBulkOrSubmitted()
+    return isAllSubmitted()
 }
 
 /**

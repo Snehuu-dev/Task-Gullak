@@ -16,6 +16,7 @@ import com.taskgullak.app.data.model.SupportTicket
 import com.taskgullak.app.data.model.TaskSubmission
 import com.taskgullak.app.data.model.UserProfile
 import com.taskgullak.app.data.model.isPoolPermanentlyExhausted
+import com.taskgullak.app.data.model.getActiveClaimsForUser
 import com.taskgullak.app.data.model.WalletTransaction
 import com.taskgullak.app.data.remote.FirebaseEmailDispatchService
 import com.taskgullak.app.data.repository.TaskGullakRepository
@@ -150,22 +151,23 @@ class HomeViewModel(
                 initialValue = UiState.Loading
             )
 
+    private val _refreshTrigger = MutableStateFlow(0L)
+
     val activeTasksState: StateFlow<UiState<List<AvailableTask>>> =
         combine(
             repository.observeActiveTasks(),
             submissionsState,
-            repository.observeAllUserBulkAllocations(currentUserId)
-        ) { adminTasks, submissionsUiState, bulkAllocations ->
+            _refreshTrigger
+        ) { adminTasks, submissionsUiState, _ ->
             val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
             val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: ""
             val emailSlug = currentUserEmail.substringBefore("@").replace(".", "_")
+            val nowMs = System.currentTimeMillis()
 
             val submissionsList = (submissionsUiState as? UiState.Success)?.data.orEmpty()
             val submissionsByTaskId = submissionsList
                 .filter { it.status.lowercase() in listOf("pending", "submitted", "in_review", "under_review", "approved", "verified", "completed") }
                 .groupBy { it.taskId }
-
-            val bulkAllocationsByTaskId = bulkAllocations.groupBy { it.offerId }
 
             val liveActiveTaskIds = adminTasks.map { it.id }.toSet()
             val currentClaimedKeys = _claimedCommentsMap.value.keys.toList()
@@ -200,53 +202,51 @@ class HomeViewModel(
                         return@filter false // Task immediately disappears for 100% of users!
                     }
 
-                    // STRICT taskId matching only for submissions and bulk allocations
-                    val taskSubmissions = submissionsByTaskId[task.id].orEmpty()
-                    val taskBulkAllocations = bulkAllocationsByTaskId[task.id].orEmpty()
+                    val availableTask = task.toAvailableTask()
 
-                    // IF BULK USER HAS RESERVED COMMENTS FOR THIS TASK (unsubmitted allocations):
-                    // The task MUST STILL SHOW to that Bulk user so they can submit proof!
-                    val hasUnsubmittedBulkAllocations = taskBulkAllocations.isNotEmpty() && taskSubmissions.size < taskBulkAllocations.size
-                    if (hasUnsubmittedBulkAllocations) {
+                    // Sync user's active claims directly from availableTask.commentItems
+                    val myActiveClaimItems = availableTask.commentItems.getActiveClaimsForUser(currentUserUid, currentUserEmail, nowMs)
+                    if (myActiveClaimItems.isNotEmpty()) {
+                        val firstClaim = myActiveClaimItems.first()
+                        _claimedCommentsMap.value = _claimedCommentsMap.value + (task.id to firstClaim)
+                        if (firstClaim.claimExpiresAtMillis > nowMs) {
+                            startTaskTimer(task.id, firstClaim.claimExpiresAtMillis)
+                        }
+                    }
+
+                    val taskSubmissions = submissionsByTaskId[task.id].orEmpty()
+                    val hasMyActiveClaim = myActiveClaimItems.isNotEmpty() || (_claimedCommentsMap.value[task.id]?.isClaimExpired(nowMs) == false)
+
+                    if (hasMyActiveClaim) {
                         return@filter true
                     }
 
-                    // Otherwise (Normal mode or Bulk task before reserving comments):
                     if (taskSubmissions.isNotEmpty()) return@filter false
-
-                    val availableTask = task.toAvailableTask()
-                    val userClaim = _claimedCommentsMap.value[task.id]
-                    val nowMs = System.currentTimeMillis()
-                    val hasNormalActiveClaim = userClaim != null && !userClaim.isClaimExpired(nowMs)
 
                     val isNormalPausedOrInactive = !task.active || task.status.lowercase() in listOf("paused", "archived", "draft", "exhausted", "closed")
                     val isExhaustedPool = task.noCommentsLeft || availableTask.commentItems.isPoolPermanentlyExhausted()
 
                     if (isNormalPausedOrInactive || isExhaustedPool) {
-                        if (!hasNormalActiveClaim) {
-                            return@filter false
-                        }
+                        return@filter false
                     }
 
                     true
                 }
                 .sortedByDescending { it.createdAt?.seconds ?: 0L }
                 .map { task ->
+                    val availableTask = task.toAvailableTask()
+                    val myActiveClaims = availableTask.commentItems.getActiveClaimsForUser(currentUserUid, currentUserEmail, nowMs)
                     val taskSubmissions = submissionsByTaskId[task.id].orEmpty()
-                    val taskBulkAllocations = bulkAllocationsByTaskId[task.id].orEmpty()
 
-                    if (taskBulkAllocations.isNotEmpty()) {
-                        val totalReserved = taskBulkAllocations.size
+                    if (myActiveClaims.isNotEmpty()) {
+                        val totalReserved = myActiveClaims.size
                         val submittedCount = taskSubmissions.size
-                        val remainingForUser = (totalReserved - submittedCount).coerceAtLeast(0)
-                        task.toAvailableTask().copy(
-                            remainingQuantity = remainingForUser,
-                            availableCommentsCount = remainingForUser,
+                        availableTask.copy(
                             reservedBulkCount = totalReserved,
                             submittedBulkCount = submittedCount
                         )
                     } else {
-                        task.toAvailableTask()
+                        availableTask
                     }
                 }
 

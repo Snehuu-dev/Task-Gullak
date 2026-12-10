@@ -700,16 +700,9 @@ internal fun OffersTabShellContent(
 
     val repository = remember(context) { com.taskgullak.app.data.repository.TaskGullakRepository(context) }
 
-    LaunchedEffect(activeTaskForProof?.id, userProfile?.userId) {
-        val taskId = activeTaskForProof?.id
-        activeAllocations = null
-        val uid = userProfile?.userId.orEmpty().ifBlank {
-            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
-        }
-        if (!taskId.isNullOrBlank() && uid.isNotBlank()) {
-            repository.observeBulkAllocations(taskId, uid).collect { allocs ->
-                activeAllocations = allocs.sortedBy { it.deviceIndex }.ifEmpty { null }
-            }
+    LaunchedEffect(activeTaskForProof?.id) {
+        if (activeTaskForProof == null) {
+            activeAllocations = null
         }
     }
 
@@ -1469,19 +1462,26 @@ internal fun OffersTabShellContent(
                     
                     if (isBulkActive && (currentModeChoice == "BULK" || task.modeType.equals("BULK", true))) {
                         // Bulk Mode Action Button & Reserved Progress Badge on Task Card
-                        val isBulkDisabled = isCompletedForUser || isDailyLimitReached
+                        val myBulkCardClaims = task.commentItems.getActiveClaimsForUser(currentAuthUid, currentAuthEmail, System.currentTimeMillis())
+                        val hasMyBulkClaimOnCard = myBulkCardClaims.isNotEmpty() || task.reservedBulkCount > 0
+                        val canOpenBulkCard = hasMyBulkClaimOnCard || remainingVisibleCount > 0 || isCompletedForUser
+
+                        val isBulkDisabled = !canOpenBulkCard || isCompletedForUser || isDailyLimitReached
                         val bulkBtnColors = when {
                             isCompletedForUser -> listOf(Color(0xFF15803D), Color(0xFF10B981))
                             isDailyLimitReached -> listOf(Color(0xFF64748B), Color(0xFF475569))
-                            task.reservedBulkCount > 0 -> listOf(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFBBF24))
+                            !canOpenBulkCard -> listOf(Color(0xFF64748B), Color(0xFF475569))
+                            hasMyBulkClaimOnCard -> listOf(Color(0xFFD97706), Color(0xFFF59E0B), Color(0xFFFBBF24))
                             else -> listOf(Color(0xFF0284C7), Color(0xFF0EA5E9), Color(0xFF38BDF8))
                         }
                         val bulkBtnText = when {
                             isCompletedForUser -> "✓ Completed"
                             isDailyLimitReached -> "🔒 Daily Limit Reached (${formatCountdownHms(dailyResetRemainingSecs)})"
-                            task.reservedBulkCount > 0 -> {
+                            !canOpenBulkCard -> "🔒 All Comments Reserved (0 Left)"
+                            hasMyBulkClaimOnCard -> {
                                 val effectiveSubmitted = taskSubmissions.size.coerceAtLeast(task.submittedBulkCount)
-                                "Submitted: $effectiveSubmitted/${task.reservedBulkCount} • View details  >"
+                                val totalRes = maxOf(myBulkCardClaims.size, task.reservedBulkCount)
+                                "Submitted: $effectiveSubmitted/$totalRes • View details  >"
                             }
                             else -> "View details  >"
                         }
@@ -1653,7 +1653,7 @@ internal fun OffersTabShellContent(
             }
 
         if (activeTaskForProof != null) {
-            val currentTask = activeTaskForProof!!
+            val currentTask = availableTasks.firstOrNull { it.id == activeTaskForProof!!.id } ?: activeTaskForProof!!
             
             // Trigger claim only when task modal is opened for normal tasks
             val isCurrentTaskBulk = isBulkActive && (currentTask.isBulk || currentTask.modeType.equals("BULK", ignoreCase = true) || currentTask.modeType.equals("BOTH", ignoreCase = true))
@@ -1688,6 +1688,25 @@ internal fun OffersTabShellContent(
             val waitingListInfo = waitingListMap[currentTask.id]
             val noCommentsLeftMsg = noCommentsLeftMessageMap[currentTask.id]
 
+            val currentUidStr = userProfile?.userId.orEmpty().ifBlank { currentAuthUid }
+            val resolvedActiveAllocations = remember(currentTask.commentItems, currentUidStr, currentAuthEmail, activeAllocations) {
+                val claims = currentTask.commentItems.getActiveClaimsForUser(currentUidStr, currentAuthEmail, System.currentTimeMillis())
+                if (claims.isNotEmpty()) {
+                    claims.mapIndexed { idx, item ->
+                        com.taskgullak.app.data.model.BulkCommentAllocation(
+                            id = item.id,
+                            userId = currentUidStr,
+                            offerId = currentTask.id,
+                            commentId = item.id,
+                            commentText = item.commentText,
+                            deviceIndex = idx + 1
+                        )
+                    }
+                } else {
+                    activeAllocations
+                }
+            }
+
             TaskDetailsFullScreenModal(
                 task = currentTask,
                 isSubmitting = isSubmitting,
@@ -1709,24 +1728,7 @@ internal fun OffersTabShellContent(
                 },
                 isBulkMode = isCurrentTaskBulk,
                 bulkDeviceCount = if (bulkDeviceCount > 0) bulkDeviceCount else (userProfile?.bulkDeviceCount ?: 2),
-                activeAllocations = remember(currentTask.commentItems, currentAuthUid, currentAuthEmail, activeAllocations) {
-                    val uidStr = userProfile?.userId.orEmpty().ifBlank { currentAuthUid }
-                    val claims = currentTask.commentItems.getActiveClaimsForUser(uidStr, currentAuthEmail, System.currentTimeMillis())
-                    if (claims.isNotEmpty()) {
-                        claims.mapIndexed { idx, item ->
-                            com.taskgullak.app.data.model.BulkCommentAllocation(
-                                id = item.id,
-                                userId = uidStr,
-                                offerId = currentTask.id,
-                                commentId = item.id,
-                                commentText = item.commentText,
-                                deviceIndex = idx + 1
-                            )
-                        }
-                    } else {
-                        activeAllocations
-                    }
-                },
+                activeAllocations = resolvedActiveAllocations,
                 onAllocateBulkComments = { count, onComplete ->
                     onAllocateBulkComments(currentTask, count) { allocs, msg ->
                         if (allocs.isNullOrEmpty()) {
@@ -1740,7 +1742,7 @@ internal fun OffersTabShellContent(
                 onReturnBulkComment = { alloc: com.taskgullak.app.data.model.BulkCommentAllocation, onComplete: (Boolean, String?) -> Unit ->
                     onReturnBulkComment(alloc, currentTask) { ok, msg ->
                         if (ok) {
-                            val updated = activeAllocations?.filterNot {
+                            val updated = resolvedActiveAllocations?.filterNot {
                                 (alloc.id.isNotBlank() && it.id == alloc.id) ||
                                 (alloc.commentId.isNotBlank() && it.commentId == alloc.commentId) ||
                                 it.deviceIndex == alloc.deviceIndex
@@ -1755,7 +1757,7 @@ internal fun OffersTabShellContent(
                 onSubmitBulkTaskProofs = { deviceScreenshots ->
                     val currentUid = userProfile?.userId.orEmpty()
                     // only the comments really reserved for this user (loaded from Firestore) - never made-up or shared ones
-                    val currentAllocs = activeAllocations.orEmpty()
+                    val currentAllocs = resolvedActiveAllocations.orEmpty()
                     val allocsToSubmit = currentAllocs.filter { alloc ->
                         deviceScreenshots.containsKey(alloc.deviceIndex) && deviceScreenshots[alloc.deviceIndex]?.isNotBlank() == true
                     }.ifEmpty { currentAllocs }

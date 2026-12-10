@@ -188,7 +188,7 @@ class TaskCommentClaimRepository(
             val finalActive: Boolean
             val finalForcePaused: Boolean
             val finalPauseMode: String
-            val finalNoCommentsLeft: Boolean = availableStrings.isEmpty()
+            val finalNoCommentsLeft: Boolean = isAllSubmitted
             val finalWaitingQueue: List<WaitingQueueEntry>
 
             if (isForce) {
@@ -422,15 +422,15 @@ class TaskCommentClaimRepository(
                     }
                 } else {
                     val preferredPool = candidatePool.filter { it.lastTimedOutUser !in variants }
-                    val targetPool = if (preferredPool.isNotEmpty()) preferredPool else candidatePool
+                    val mutablePool = (if (preferredPool.size >= needed) preferredPool else candidatePool).toMutableList()
 
-                    val allocableCount = minOf(needed, targetPool.size)
+                    val allocableCount = minOf(needed, mutablePool.size)
                     val statusToSet = if (isBulkMode) "reserved_bulk" else "reserved"
                     val modeToSet = if (isBulkMode) "bulk" else "normal"
 
                     for (i in 0 until allocableCount) {
-                        val pickIndex = ((userId.hashCode() and 0x7fffffff) + ((nowMs + i) % targetPool.size).toInt()) % targetPool.size
-                        val chosenItem = targetPool[pickIndex]
+                        val pickIndex = (((userId.hashCode().toLong() and 0x7fffffffL) + nowMs + i) % mutablePool.size).toInt()
+                        val chosenItem = mutablePool.removeAt(pickIndex)
                         val actualIndex = items.indexOfFirst { it.id == chosenItem.id }
                         if (actualIndex >= 0) {
                             val claimedItem = items[actualIndex].copy(
