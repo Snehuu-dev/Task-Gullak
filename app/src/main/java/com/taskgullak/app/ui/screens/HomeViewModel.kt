@@ -93,7 +93,7 @@ class HomeViewModel(
             }
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                started = SharingStarted.Eagerly,
                 initialValue = UiState.Loading
             )
 
@@ -102,7 +102,7 @@ class HomeViewModel(
             .catch { emit(MaintenanceConfig()) }
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                started = SharingStarted.Eagerly,
                 initialValue = MaintenanceConfig()
             )
 
@@ -146,7 +146,7 @@ class HomeViewModel(
             }
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                started = SharingStarted.Eagerly,
                 initialValue = UiState.Loading
             )
 
@@ -258,7 +258,7 @@ class HomeViewModel(
             }
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                started = SharingStarted.Eagerly,
                 initialValue = UiState.Loading
             )
 
@@ -286,7 +286,7 @@ class HomeViewModel(
             }
             .stateIn(
                 scope = viewModelScope,
-                started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+                started = SharingStarted.Eagerly,
                 initialValue = UiState.Loading
             )
 
@@ -431,6 +431,7 @@ class HomeViewModel(
         viewModelScope.launch {
             _isRefreshing.value = true
             runCatching { onSyncLocal() }
+            runCatching { repository.fetchActiveTasksNow() }
             runCatching {
                 repository.ensureOrCreateProfile(
                     fullName = _nameOverride.value?.takeIf { it.isNotBlank() } ?: initialDisplayName,

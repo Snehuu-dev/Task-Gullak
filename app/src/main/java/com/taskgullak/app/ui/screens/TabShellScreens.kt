@@ -18,6 +18,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import com.taskgullak.app.data.model.getActiveClaimsForUser
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -731,8 +732,15 @@ internal fun OffersTabShellContent(
     val currentAuthEmail = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty().trim().lowercase() }
     val currentAuthUid = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
 
-    val filteredTasks = remember(availableTasks, isUserBulkActive, submissions, currentAuthEmail, currentAuthUid) {
+    val filteredTasks = remember(availableTasks, isUserBulkActive, submissions, currentAuthEmail, currentAuthUid, claimedCommentsMap) {
+        val nowMs = System.currentTimeMillis()
         availableTasks.filter { task ->
+            val myClaims = task.commentItems.getActiveClaimsForUser(currentAuthUid, currentAuthEmail, nowMs)
+            val hasMyActiveClaim = myClaims.isNotEmpty() || claimedCommentsMap.containsKey(task.id)
+
+            // Never filter out a task if the user has an active claim on it!
+            if (hasMyActiveClaim) return@filter true
+
             // ABSOLUTE STRICT TEST MODE FILTER: a Test Mode task is shown ONLY to the Gmail users added as testers in the Admin Panel
             if (!task.canBeSeenBy(currentAuthEmail, currentAuthUid)) return@filter false
             val mode = task.modeType.uppercase().ifBlank { if (task.isBulk) "BULK" else "NORMAL" }
@@ -757,25 +765,8 @@ internal fun OffersTabShellContent(
                 sub.status.lowercase() in listOf("pending", "submitted", "in_review", "under_review", "approved", "verified", "completed")
             }
 
-            val totalReserved = task.reservedBulkCount
-            if (totalReserved > 0) {
-                // Bulk mode with reserved comments: MUST NOT DISAPPEAR until ALL reserved comments are submitted!
-                val effectiveSubmitted = taskSubmissions.size.coerceAtLeast(task.submittedBulkCount)
-                if (effectiveSubmitted >= totalReserved) {
-                    return@filter false
-                }
-            } else {
-                // If user already submitted proof for this task, hide it for this user
-                if (taskSubmissions.isNotEmpty()) return@filter false
-
-                if (isUserBulkActive) {
-                    val isBulkExhausted = task.remainingQuantity <= 0 || task.status.lowercase() in listOf("paused", "exhausted", "closed")
-                    if (isBulkExhausted) return@filter false
-                } else {
-                    val isNormalExhausted = task.completedCount >= task.totalQuantity && task.totalQuantity > 0
-                    if (isNormalExhausted) return@filter false
-                }
-            }
+            // If user already submitted proof for this task, hide it
+            if (taskSubmissions.isNotEmpty()) return@filter false
 
             true
         }
@@ -1408,16 +1399,8 @@ internal fun OffersTabShellContent(
                         ?: task.targetCount.takeIf { it > 0 }
                         ?: 1
 
-                    val submittedProofCount = remember(taskSubmissions, task.completedCount, task.submittedBulkCount) {
-                        val submittedFromList = taskSubmissions.count {
-                            val st = it.status.lowercase()
-                            st in listOf("approved", "verified", "completed", "pending", "submitted", "in_review", "under_review")
-                        }
-
-                        maxOf(submittedFromList, task.submittedBulkCount, task.completedCount)
-                    }
-
-                    val usedQty = submittedProofCount.coerceIn(0, totalQty)
+                    val remainingVisibleCount = task.availableCommentsCount
+                    val usedQty = (totalQty - remainingVisibleCount).coerceIn(0, totalQty)
 
                     val currentProgressPct = if (totalQty > 0) {
                         ((usedQty.toFloat() / totalQty.toFloat()) * 100f).toInt().coerceIn(0, 100)
@@ -1456,7 +1439,7 @@ internal fun OffersTabShellContent(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Task Progress",
+                                    text = "Task Progress • $remainingVisibleCount left",
                                     color = Color(0xFF64748B),
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Medium,
@@ -1560,12 +1543,17 @@ internal fun OffersTabShellContent(
                         }
                     } else {
                         // Normal Mode Action Button
-                        val isNormalActionDisabled = isCompletedForUser || (isDailyLimitReached && !isAppliedForUser && !isPendingReview && !isReworkRequired)
+                        val myCardClaims = task.commentItems.getActiveClaimsForUser(currentAuthUid, currentAuthEmail, System.currentTimeMillis())
+                        val hasMyActiveClaimOnCard = myCardClaims.isNotEmpty() || claimedCommentsMap.containsKey(task.id)
+                        val canOpenTaskCard = hasMyActiveClaimOnCard || remainingVisibleCount > 0 || isCompletedForUser || isPendingReview || isReworkRequired
+
+                        val isNormalActionDisabled = !canOpenTaskCard || isCompletedForUser || (isDailyLimitReached && !isAppliedForUser && !isPendingReview && !isReworkRequired)
                         val buttonColors = when {
                             isCompletedForUser -> listOf(Color(0xFF15803D), Color(0xFF10B981))
                             isPendingReview -> listOf(Color(0xFFD97706), Color(0xFFF59E0B))
                             isReworkRequired -> listOf(Color(0xFFE11D48), Color(0xFFF43F5E))
-                            isAppliedForUser -> listOf(Color(0xFF4F46E5), Color(0xFF7C3AED))
+                            isAppliedForUser || hasMyActiveClaimOnCard -> listOf(Color(0xFF4F46E5), Color(0xFF7C3AED))
+                            !canOpenTaskCard -> listOf(Color(0xFF64748B), Color(0xFF475569))
                             isDailyLimitReached -> listOf(Color(0xFF64748B), Color(0xFF475569))
                             else -> listOf(Color(0xFF5B21B6), Color(0xFF7C3AED), Color(0xFF9333EA))
                         }
@@ -1573,7 +1561,8 @@ internal fun OffersTabShellContent(
                             isCompletedForUser -> "✓ Completed"
                             isPendingReview -> "In Review • Submitted  >"
                             isReworkRequired -> "Re-work & Submit Proof  >"
-                            isAppliedForUser -> "Applied • Upload Proof  >"
+                            isAppliedForUser || hasMyActiveClaimOnCard -> "Applied • Upload Proof  >"
+                            !canOpenTaskCard -> "🔒 All Comments Reserved (0 Left)"
                             isDailyLimitReached -> "🔒 Daily Limit Reached (${formatCountdownHms(dailyResetRemainingSecs)})"
                             else -> "Apply for Task  >"
                         }
@@ -1720,7 +1709,24 @@ internal fun OffersTabShellContent(
                 },
                 isBulkMode = isCurrentTaskBulk,
                 bulkDeviceCount = if (bulkDeviceCount > 0) bulkDeviceCount else (userProfile?.bulkDeviceCount ?: 2),
-                activeAllocations = activeAllocations,
+                activeAllocations = remember(currentTask.commentItems, currentAuthUid, currentAuthEmail, activeAllocations) {
+                    val uidStr = userProfile?.userId.orEmpty().ifBlank { currentAuthUid }
+                    val claims = currentTask.commentItems.getActiveClaimsForUser(uidStr, currentAuthEmail, System.currentTimeMillis())
+                    if (claims.isNotEmpty()) {
+                        claims.mapIndexed { idx, item ->
+                            com.taskgullak.app.data.model.BulkCommentAllocation(
+                                id = item.id,
+                                userId = uidStr,
+                                offerId = currentTask.id,
+                                commentId = item.id,
+                                commentText = item.commentText,
+                                deviceIndex = idx + 1
+                            )
+                        }
+                    } else {
+                        activeAllocations
+                    }
+                },
                 onAllocateBulkComments = { count, onComplete ->
                     onAllocateBulkComments(currentTask, count) { allocs, msg ->
                         if (allocs.isNullOrEmpty()) {

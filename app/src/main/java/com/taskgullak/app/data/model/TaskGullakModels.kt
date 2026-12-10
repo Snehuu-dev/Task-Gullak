@@ -378,18 +378,24 @@ data class AdminTask(
                 lastTimedOutUser = map["lastTimedOutUser"]?.toString().orEmpty()
             )
         }
+        val nowMs = System.currentTimeMillis()
         val totalComments = parsedCommentItems.size.coerceAtLeast(resolvedComments.size)
         val availableComments = if (parsedCommentItems.isNotEmpty()) {
-            parsedCommentItems.count { it.isAvailableForPool() }
+            parsedCommentItems.count { it.isAvailableForPool(nowMs) }
         } else {
             resolvedComments.size
         }
+
+        val hasItems = parsedCommentItems.isNotEmpty()
+        val occupiedCommentsFromItems = (totalComments - availableComments).coerceAtLeast(0)
+        val effectiveUsedQty = if (hasItems) occupiedCommentsFromItems else usedQuantity.coerceAtLeast(0)
+        val effectiveRemQty = if (hasItems) availableComments else remainingQuantity.coerceAtLeast(0)
 
         val submittedCommentsFromItems = parsedCommentItems.count { item ->
             val st = item.status.lowercase()
             st in listOf("submitted", "pending", "in_review", "under_review", "approved", "verified", "completed") || item.submittedAtMillis > 0L
         }
-        val realCompletedCount = maxOf(completedCount.toInt(), submittedCommentsFromItems)
+        val realCompletedCount = if (hasItems) effectiveUsedQty else maxOf(completedCount.toInt(), submittedCommentsFromItems)
 
         val parsedWaitingQueue = waitingQueue.mapNotNull { map ->
             val uId = map["userId"]?.toString().orEmpty()
@@ -435,8 +441,8 @@ data class AdminTask(
             bulkMinQuantity = effectiveBulkMin.coerceAtLeast(1),
             bulkMaxQuantity = effectiveBulkMax.coerceAtLeast(effectiveBulkMin),
             totalQuantity = totalQuantity.coerceAtLeast(1),
-            usedQuantity = usedQuantity.coerceAtLeast(0),
-            remainingQuantity = remainingQuantity.coerceAtLeast(0),
+            usedQuantity = effectiveUsedQty,
+            remainingQuantity = effectiveRemQty,
             status = status.ifBlank { "active" },
             timerEnabled = if (effectiveModeType.equals("BULK", ignoreCase = true)) false else timerEnabled,
             totalCommentsCount = totalComments,
@@ -710,19 +716,26 @@ data class TaskCommentItem(
     val updatedAtMillis: Long = 0L,
     val lastTimedOutUser: String = ""
 ) {
-    fun isClaimExpired(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    fun isClaimExpired(nowMillis: Long = System.currentTimeMillis(), defaultDurationMs: Long = 15 * 60 * 1000L): Boolean {
         val st = status.lowercase()
-        val mode = assignedMode.lowercase()
-        if (mode == "bulk" || st == "reserved_bulk" || st == "taken") return false
-        val isClaimed = st == "claimed" || st == "reserved" || st == "assigned"
-        if (!isClaimed || submittedAtMillis > 0L) return false
-        return claimExpiresAtMillis > 0L && nowMillis >= claimExpiresAtMillis
+        if (st == "submitted" || submittedAtMillis > 0L) return false
+        val isClaimedOrReserved = st in listOf("claimed", "reserved", "assigned", "reserved_bulk", "taken")
+        if (!isClaimedOrReserved) return false
+        val expiry = if (claimExpiresAtMillis > 0L) {
+            claimExpiresAtMillis
+        } else if (claimedAtMillis > 0L) {
+            claimedAtMillis + defaultDurationMs
+        } else {
+            0L
+        }
+        return expiry > 0L && nowMillis >= expiry
     }
 
-    fun isAvailableForPool(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    fun isAvailableForPool(nowMs: Long = System.currentTimeMillis()): Boolean {
         val st = status.lowercase()
-        if (st == "submitted" || st == "reserved_bulk" || st == "taken" || submittedAtMillis > 0L) return false
-        return st == "available"
+        if (st == "submitted" || submittedAtMillis > 0L) return false
+        if (st == "available") return true
+        return isClaimExpired(nowMs)
     }
 
     fun isClaimedByUser(userId: String, userEmail: String = "", nowMillis: Long = System.currentTimeMillis()): Boolean {
@@ -819,6 +832,18 @@ fun isTestTaskAllowedFor(
     if (mail.isNotEmpty() && testerEmails.any { it.trim().lowercase() == mail }) return true
     if (id.isNotEmpty() && testerUserIds.any { it.trim() == id }) return true
     return false
+}
+
+fun List<TaskCommentItem>.getActiveClaimsForUser(
+    userId: String,
+    userEmail: String = "",
+    nowMs: Long = System.currentTimeMillis()
+): List<TaskCommentItem> {
+    if (userId.isBlank() && userEmail.isBlank()) return emptyList()
+    val variants = buildUserIdVariants(userId, userEmail)
+    return filter { item ->
+        item.assignedUser in variants && !item.isAvailableForPool(nowMs) && !item.status.equals("submitted", ignoreCase = true) && item.submittedAtMillis == 0L
+    }
 }
 
 /**

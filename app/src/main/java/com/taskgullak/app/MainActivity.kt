@@ -166,6 +166,7 @@ class MainActivity : ComponentActivity() {
         TaskGullakFcmClient.initialize(this)
         com.taskgullak.app.service.NotificationReceiver.scheduleAlarmManagerSync(this)
         val openNotificationsFromIntent = isNotificationOpenIntent(intent)
+        clearNotificationIntentExtras(intent)
         setContent {
             MyApplicationTheme {
                 TaskGullakApp(initialOpenNotifications = openNotificationsFromIntent)
@@ -178,6 +179,31 @@ class MainActivity : ComponentActivity() {
         setIntent(intent)
         captureDeepLinkReferralIfPresent(intent)
         handleNotificationIntent(intent)
+        clearNotificationIntentExtras(intent)
+    }
+
+    private fun clearNotificationIntentExtras(targetIntent: Intent?) {
+        if (targetIntent == null) return
+        listOf(
+            "open_notifications",
+            "open_tab",
+            "taskId",
+            "offerId",
+            "type",
+            "category",
+            "extra_fcm_title",
+            "extra_fcm_body",
+            "extra_fcm_category",
+            "extra_fcm_message_id",
+            "gcm.notification.title",
+            "gcm.notification.body",
+            "gcm.message_id",
+            "google.message_id",
+            "messageId",
+            TaskGullakNotificationHelper.EXTRA_OPEN_NOTIFICATIONS
+        ).forEach { key ->
+            targetIntent.removeExtra(key)
+        }
     }
 
     private fun isNotificationOpenIntent(incomingIntent: Intent?): Boolean {

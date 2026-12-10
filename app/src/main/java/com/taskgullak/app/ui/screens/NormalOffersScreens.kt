@@ -474,25 +474,6 @@ internal fun TaskSubmissionFormPanel(
             onTimerExpired = onTimerExpiredRelease
         )
 
-        val liveMins = liveRemainingSeconds / 60L
-        val liveSecs = liveRemainingSeconds % 60L
-        val timerDisplay = String.format(java.util.Locale.US, "%02d:%02d", liveMins, liveSecs)
-        val rawTotalDuration = task.durationMinutes.coerceAtLeast(1) * 60L
-
-        val showTimerInUploadScreen = !task.isBulk && !task.modeType.equals("BULK", ignoreCase = true) && claimedComment != null && liveRemainingSeconds > 0L
-        if (showTimerInUploadScreen) {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                AppTimerPill(
-                    displayTime = timerDisplay,
-                    isOn = true,
-                    progress = (liveRemainingSeconds.toFloat() / rawTotalDuration.toFloat()).coerceIn(0f, 1f)
-                )
-            }
-        }
-
         Text(
             text = "How to Avail",
             color = Color(0xFF17142E),
@@ -640,106 +621,154 @@ internal fun TaskSubmissionFormPanel(
             }
         }
 
-        // Install Button
-        if (task.storeUrl.isNotBlank()) {
-            OutlinedButton(
-                onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(task.storeUrl)))
-                    }
-                },
-                shape = RoundedCornerShape(12.dp),
-                border = BorderStroke(1.dp, Color(0xFF818CF8)),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFEEF2FF),
-                    contentColor = Color(0xFF4338CA)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-            ) {
-                Text(
-                    text = "Install this app",
-                    fontFamily = PoppinsFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp
-                )
-            }
-        }
-
-        // Upload Screenshot Section
-        Text(
-            text = "Upload Media",
-            color = Color(0xFF17142E),
-            fontFamily = PoppinsFontFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp
-        )
-
-        Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = Color(0xFFF8FAFC),
-            border = BorderStroke(1.dp, if (screenshotBase64.isNotBlank()) Color(0xFF10B981) else Color(0xFFCBD5E1)),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clickable {
-                    photoPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        if (commentToDisplay.isNotBlank()) {
+            // Install Button
+            if (task.storeUrl.isNotBlank()) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(task.storeUrl)))
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, Color(0xFF818CF8)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFEEF2FF),
+                        contentColor = Color(0xFF4338CA)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(44.dp)
+                ) {
+                    Text(
+                        text = "Install this app",
+                        fontFamily = PoppinsFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp
                     )
                 }
-        ) {
+            }
+
+            // Upload Screenshot Section
+            Text(
+                text = "Upload Media",
+                color = Color(0xFF17142E),
+                fontFamily = PoppinsFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = Color(0xFFF8FAFC),
+                border = BorderStroke(1.dp, if (screenshotBase64.isNotBlank()) Color(0xFF10B981) else Color(0xFFCBD5E1)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .clickable {
+                        photoPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.FileUpload,
+                        contentDescription = "Upload",
+                        tint = if (screenshotBase64.isNotBlank()) Color(0xFF10B981) else Color(0xFF475569),
+                        modifier = Modifier.size(20.dp)
+                    )
+
+                    Text(
+                        text = when {
+                            isCompressingImage -> "Compressing image..."
+                            screenshotBase64.isNotBlank() -> "Review screenshot attached ✓"
+                            else -> "Tap to upload review screenshot"
+                        },
+                        color = if (screenshotBase64.isNotBlank()) Color(0xFF059669) else Color(0xFF475569),
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.5.sp
+                    )
+                }
+            }
+
+            if (validationError != null) {
+                Text(
+                    text = validationError!!,
+                    color = Color(0xFFDC2626),
+                    fontSize = 11.5.sp,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+
+            // Bottom Action Buttons
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.FileUpload,
-                    contentDescription = "Upload",
-                    tint = if (screenshotBase64.isNotBlank()) Color(0xFF10B981) else Color(0xFF475569),
-                    modifier = Modifier.size(20.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFF1F5F9),
+                    border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
+                    modifier = Modifier
+                        .weight(0.32f)
+                        .height(44.dp)
+                        .clickable { onCancel() }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Cancel",
+                            color = Color(0xFF475569),
+                            fontFamily = PoppinsFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
 
-                Text(
-                    text = when {
-                        isCompressingImage -> "Compressing image..."
-                        screenshotBase64.isNotBlank() -> "Review screenshot attached ✓"
-                        else -> "Tap to upload review screenshot"
-                    },
-                    color = if (screenshotBase64.isNotBlank()) Color(0xFF059669) else Color(0xFF475569),
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp
-                )
+                Box(modifier = Modifier.weight(0.68f)) {
+                    ShinyGradientButton(
+                        text = when {
+                            isPendingReview -> "Submitted • Awaiting Review"
+                            isSubmitting -> "Verifying Proof..."
+                            else -> "Submit Screenshot Proof"
+                        },
+                        onClick = {
+                            if (!isPendingReview) {
+                                if (screenshotBase64.isBlank()) {
+                                    validationError = "Please upload your screenshot proof before submitting."
+                                    return@ShinyGradientButton
+                                }
+                                validationError = null
+                                onSubmit(claimedComment?.commentText.orEmpty().ifBlank { assignedReviewText }, screenshotBase64)
+                            }
+                        },
+                        enabled = !isPendingReview && !isSubmitting && !isCompressingImage,
+                        gradientColors = if (isPendingReview) listOf(Color(0xFFD97706), Color(0xFFF59E0B)) else listOf(Color(0xFF6D28D9), Color(0xFF9333EA)),
+                        height = 44.dp,
+                        cornerRadius = 12.dp,
+                        fontSizeSp = 12.5f
+                    )
+                }
             }
-        }
-
-        if (validationError != null) {
-            Text(
-                text = validationError!!,
-                color = Color(0xFFDC2626),
-                fontSize = 11.5.sp,
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        // Bottom Action Buttons
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        } else {
+            // Cancel button when no comment is assigned yet
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color(0xFFF1F5F9),
                 border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
                 modifier = Modifier
-                    .weight(0.32f)
+                    .fillMaxWidth()
                     .height(44.dp)
                     .clickable { onCancel() }
             ) {
@@ -749,34 +778,9 @@ internal fun TaskSubmissionFormPanel(
                         color = Color(0xFF475569),
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
+                        fontSize = 13.sp
                     )
                 }
-            }
-
-            Box(modifier = Modifier.weight(0.68f)) {
-                ShinyGradientButton(
-                    text = when {
-                        isPendingReview -> "Submitted • Awaiting Review"
-                        isSubmitting -> "Verifying Proof..."
-                        else -> "Submit Screenshot Proof"
-                    },
-                    onClick = {
-                        if (!isPendingReview) {
-                            if (screenshotBase64.isBlank()) {
-                                validationError = "Please upload your screenshot proof before submitting."
-                                return@ShinyGradientButton
-                            }
-                            validationError = null
-                            onSubmit(claimedComment?.commentText.orEmpty().ifBlank { assignedReviewText }, screenshotBase64)
-                        }
-                    },
-                    enabled = !isPendingReview && !isSubmitting && !isCompressingImage,
-                    gradientColors = if (isPendingReview) listOf(Color(0xFFD97706), Color(0xFFF59E0B)) else listOf(Color(0xFF6D28D9), Color(0xFF9333EA)),
-                    height = 44.dp,
-                    cornerRadius = 12.dp,
-                    fontSizeSp = 12.5f
-                )
             }
         }
     }
@@ -1112,33 +1116,39 @@ internal fun rememberTaskTimerAndComment(
     claimedCommentId: String = "",
     onTimerExpired: () -> Unit = {}
 ): Triple<String, Long, () -> Unit> {
-    var isTimerStartedLocally by remember { mutableStateOf(false) }
-    var localExpiryMs by remember(claimExpiresAtMillis) {
-        mutableLongStateOf(if (claimExpiresAtMillis > 0L) claimExpiresAtMillis else 0L)
-    }
+    val hasAssignedComment = claimedCommentText.isNotBlank() || claimedCommentId.isNotBlank()
 
-    var remainingMillis by remember(claimedCommentId, claimExpiresAtMillis, isTimerStartedLocally, localExpiryMs) {
-        val expiry = if (claimExpiresAtMillis > 0L) {
+    var localExpiryMs by remember(claimedCommentId, claimExpiresAtMillis, hasAssignedComment) {
+        val calculated = if (claimExpiresAtMillis > 0L) {
             claimExpiresAtMillis
-        } else if (localExpiryMs > 0L) {
-            localExpiryMs
+        } else if (hasAssignedComment) {
+            System.currentTimeMillis() + (task.durationMinutes.coerceAtLeast(1) * 60_000L)
         } else {
             0L
         }
-        val left = if (expiry > 0L) {
-            (expiry - System.currentTimeMillis()).coerceAtLeast(0L)
-        } else {
-            (task.durationMinutes.coerceAtLeast(1) * 60_000L)
-        }
-        mutableLongStateOf(left)
+        mutableLongStateOf(calculated)
     }
 
-    LaunchedEffect(claimedCommentId, claimExpiresAtMillis, isTimerStartedLocally, localExpiryMs) {
+    var remainingMillis by remember(claimedCommentId, claimExpiresAtMillis, localExpiryMs, hasAssignedComment) {
         val expiry = if (claimExpiresAtMillis > 0L) {
             claimExpiresAtMillis
         } else if (localExpiryMs > 0L) {
             localExpiryMs
-        } else if (isTimerStartedLocally) {
+        } else if (hasAssignedComment) {
+            System.currentTimeMillis() + (task.durationMinutes.coerceAtLeast(1) * 60_000L)
+        } else {
+            0L
+        }
+        val left = if (expiry > 0L) (expiry - System.currentTimeMillis()).coerceAtLeast(0L) else 0L
+        mutableLongStateOf(left)
+    }
+
+    LaunchedEffect(claimedCommentId, claimExpiresAtMillis, localExpiryMs, hasAssignedComment) {
+        val expiry = if (claimExpiresAtMillis > 0L) {
+            claimExpiresAtMillis
+        } else if (localExpiryMs > 0L) {
+            localExpiryMs
+        } else if (hasAssignedComment) {
             val fallbackExp = System.currentTimeMillis() + (task.durationMinutes.coerceAtLeast(1) * 60_000L)
             localExpiryMs = fallbackExp
             fallbackExp
@@ -1163,10 +1173,9 @@ internal fun rememberTaskTimerAndComment(
     val activeComment = claimedCommentText
     val startTimer = remember(claimExpiresAtMillis, task.durationMinutes) {
         {
-            if (localExpiryMs <= 0L && claimExpiresAtMillis <= 0L) {
+            if (localExpiryMs <= 0L && claimExpiresAtMillis <= 0L && hasAssignedComment) {
                 localExpiryMs = System.currentTimeMillis() + (task.durationMinutes.coerceAtLeast(1) * 60_000L)
             }
-            isTimerStartedLocally = true
         }
     }
 

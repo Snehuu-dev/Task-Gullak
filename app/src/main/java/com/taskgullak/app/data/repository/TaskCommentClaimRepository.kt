@@ -177,24 +177,18 @@ class TaskCommentClaimRepository(
             nowMs: Long = System.currentTimeMillis()
         ): Map<String, Any> {
             val availableStrings = items.filter { it.isAvailableForPool(nowMs) }.map { it.commentText }
-            val usedQty = items.count {
-                it.status.equals("submitted", ignoreCase = true) ||
-                it.status.equals("reserved_bulk", ignoreCase = true) ||
-                it.submittedAtMillis > 0L
-            }
+            val usedQty = items.count { !it.isAvailableForPool(nowMs) }
             val totalQty = items.size
             val remainingQty = (totalQty - usedQty).coerceAtLeast(0)
 
-            val allReservedOrSubmitted = items.isAllReservedBulkOrSubmitted()
-            val timerRunning = items.hasAvailableOrNormalTimerRunning(nowMs)
-
+            val isAllSubmitted = items.isAllSubmitted()
             val isForce = forcePaused || pauseMode.equals("force", ignoreCase = true)
 
             val finalStatus: String
             val finalActive: Boolean
             val finalForcePaused: Boolean
             val finalPauseMode: String
-            val finalNoCommentsLeft: Boolean
+            val finalNoCommentsLeft: Boolean = availableStrings.isEmpty()
             val finalWaitingQueue: List<WaitingQueueEntry>
 
             if (isForce) {
@@ -202,23 +196,20 @@ class TaskCommentClaimRepository(
                 finalActive = false
                 finalForcePaused = true
                 finalPauseMode = "force"
-                finalNoCommentsLeft = true
                 finalWaitingQueue = emptyList()
-            } else if (allReservedOrSubmitted) {
-                // Auto Normal Pause: 0 available comments and 0 Normal 15m timers running
+            } else if (isAllSubmitted) {
+                // Auto Normal Pause ONLY when all comments are permanently submitted
                 finalStatus = "paused"
                 finalActive = false
                 finalForcePaused = false
                 finalPauseMode = "normal"
-                finalNoCommentsLeft = true
                 finalWaitingQueue = emptyList()
             } else {
-                val shouldAutoUnpause = availableStrings.isNotEmpty() && currentStatus.equals("paused", ignoreCase = true) && !isForce
+                val shouldAutoUnpause = availableStrings.isNotEmpty() && currentStatus.equals("paused", ignoreCase = true)
                 finalStatus = if (shouldAutoUnpause) "active" else if (currentStatus.isNotBlank()) currentStatus else "active"
                 finalActive = if (shouldAutoUnpause) true else currentActive
                 finalForcePaused = false
                 finalPauseMode = if (shouldAutoUnpause) "" else if (pauseMode.isNotBlank()) pauseMode else "normal"
-                finalNoCommentsLeft = availableStrings.isEmpty() && !timerRunning
                 finalWaitingQueue = waitingQueue
             }
 
@@ -378,10 +369,107 @@ class TaskCommentClaimRepository(
         }
     }
 
+    suspend fun claimCommentsUnified(
+        taskId: String,
+        userId: String,
+        count: Int,
+        isBulkMode: Boolean = false,
+        claimDurationMs: Long = DEFAULT_CLAIM_DURATION_MS
+    ): Result<List<TaskCommentItem>> = runCatching {
+        val taskRef = firestore.collection("tasks").document(taskId)
+        val offerRef = firestore.collection("offers").document(taskId)
+        val nowMs = System.currentTimeMillis()
+        val expiresMs = nowMs + claimDurationMs
+
+        firestore.runTransaction { tx ->
+            val snap = tx.get(taskRef)
+            if (!snap.exists() || snap.getBoolean("active") == false) {
+                throw IllegalStateException("This task is no longer available.")
+            }
+
+            val blockedUsers = (snap.get("blockedUserIds") as? List<*>)
+                ?.mapNotNull { it?.toString()?.trim() }
+                .orEmpty()
+            if (blockedUsers.contains(userId)) {
+                throw IllegalStateException("You are not eligible for this app's task.")
+            }
+
+            val durationMins = snap.getLong("durationMinutes") ?: 15L
+            val durationMs = durationMins * 60_000L
+
+            val rawItems = parseCommentItemsFromSnap(snap, taskId, nowMs)
+            val rawWaitingQueue = parseWaitingQueueFromSnap(snap)
+
+            val (items, waitingQueue, _) = runLazyExpiryAndAutoPass(rawItems, rawWaitingQueue, nowMs, durationMs)
+
+            val variants = buildUserIdVariants(userId)
+
+            // Re-use user's existing active non-expired claims
+            val existingClaims = items.filter { item ->
+                item.assignedUser in variants &&
+                !item.status.equals("submitted", ignoreCase = true) &&
+                item.submittedAtMillis == 0L &&
+                !item.isAvailableForPool(nowMs)
+            }.toMutableList()
+
+            val needed = (count - existingClaims.size).coerceAtLeast(0)
+
+            if (needed > 0) {
+                val candidatePool = items.filter { it.isAvailableForPool(nowMs) && it.assignedUser.isBlank() }
+                if (candidatePool.isEmpty()) {
+                    if (existingClaims.isEmpty()) {
+                        throw IllegalStateException("No comments left — All comments for this task have been completed or reserved.")
+                    }
+                } else {
+                    val preferredPool = candidatePool.filter { it.lastTimedOutUser !in variants }
+                    val targetPool = if (preferredPool.isNotEmpty()) preferredPool else candidatePool
+
+                    val allocableCount = minOf(needed, targetPool.size)
+                    val statusToSet = if (isBulkMode) "reserved_bulk" else "reserved"
+                    val modeToSet = if (isBulkMode) "bulk" else "normal"
+
+                    for (i in 0 until allocableCount) {
+                        val pickIndex = ((userId.hashCode() and 0x7fffffff) + ((nowMs + i) % targetPool.size).toInt()) % targetPool.size
+                        val chosenItem = targetPool[pickIndex]
+                        val actualIndex = items.indexOfFirst { it.id == chosenItem.id }
+                        if (actualIndex >= 0) {
+                            val claimedItem = items[actualIndex].copy(
+                                status = statusToSet,
+                                assignedUser = userId,
+                                assignedMode = modeToSet,
+                                claimedAtMillis = nowMs,
+                                claimExpiresAtMillis = expiresMs,
+                                updatedAtMillis = nowMs
+                            )
+                            items[actualIndex] = claimedItem
+                            existingClaims.add(claimedItem)
+                        }
+                    }
+                    waitingQueue.removeAll { it.userId in variants }
+                }
+            }
+
+            val patch = buildTaskUpdatePatch(
+                items = items,
+                waitingQueue = waitingQueue,
+                currentStatus = snap.getString("status") ?: "active",
+                currentActive = snap.getBoolean("active") ?: true,
+                forcePaused = snap.getBoolean("forcePaused") == true || snap.getString("pauseMode")?.equals("force", ignoreCase = true) == true,
+                pauseMode = snap.getString("pauseMode").orEmpty(),
+                nowMs = nowMs
+            )
+            tx.update(taskRef, patch)
+            try { tx.update(offerRef, patch) } catch (_: Exception) {}
+
+            existingClaims
+        }.await()
+    }
+
     suspend fun releaseCommentIfUnsubmitted(
         taskId: String,
         commentId: String,
-        userId: String
+        userId: String,
+        commentText: String = ""
     ): Result<Unit> = runCatching {
         val taskRef = firestore.collection("tasks").document(taskId)
         val offerRef = firestore.collection("offers").document(taskId)
@@ -399,10 +487,31 @@ class TaskCommentClaimRepository(
 
             val (items, waitingQueue, _) = runLazyExpiryAndAutoPass(rawItems, rawWaitingQueue, nowMs, durationMs)
 
-            val matchIdx = items.indexOfFirst {
-                (it.id == commentId || (commentId.isBlank() && it.assignedUser == userId)) &&
+            val variants = buildUserIdVariants(userId)
+
+            var matchIdx = -1
+            if (commentId.isNotBlank()) {
+                matchIdx = items.indexOfFirst {
+                    it.id == commentId &&
+                    it.assignedUser in variants &&
                     !it.status.equals("submitted", ignoreCase = true) &&
                     it.submittedAtMillis == 0L
+                }
+            }
+            if (matchIdx < 0 && commentText.isNotBlank()) {
+                matchIdx = items.indexOfLast {
+                    it.commentText.trim().equals(commentText.trim(), ignoreCase = true) &&
+                    it.assignedUser in variants &&
+                    !it.status.equals("submitted", ignoreCase = true) &&
+                    it.submittedAtMillis == 0L
+                }
+            }
+            if (matchIdx < 0 && commentId.isBlank() && commentText.isBlank()) {
+                matchIdx = items.indexOfFirst {
+                    it.assignedUser in variants &&
+                    !it.status.equals("submitted", ignoreCase = true) &&
+                    it.submittedAtMillis == 0L
+                }
             }
 
             if (matchIdx >= 0) {
@@ -431,6 +540,67 @@ class TaskCommentClaimRepository(
                     )
                     items.add(resetItem)
                 }
+            }
+
+            val patch = buildTaskUpdatePatch(
+                items = items,
+                waitingQueue = waitingQueue,
+                currentStatus = snap.getString("status") ?: "active",
+                currentActive = snap.getBoolean("active") ?: true,
+                forcePaused = snap.getBoolean("forcePaused") == true || snap.getString("pauseMode")?.equals("force", ignoreCase = true) == true,
+                pauseMode = snap.getString("pauseMode").orEmpty(),
+                nowMs = nowMs
+            )
+            tx.update(taskRef, patch)
+            try { tx.update(offerRef, patch) } catch (_: Exception) {}
+        }.await()
+    }
+
+    suspend fun markCommentSubmitted(
+        taskId: String,
+        commentId: String,
+        commentText: String = "",
+        userId: String
+    ): Result<Unit> = runCatching {
+        val taskRef = firestore.collection("tasks").document(taskId)
+        val offerRef = firestore.collection("offers").document(taskId)
+        val nowMs = System.currentTimeMillis()
+
+        firestore.runTransaction { tx ->
+            val snap = tx.get(taskRef)
+            if (!snap.exists()) return@runTransaction
+
+            val durationMins = snap.getLong("durationMinutes") ?: 15L
+            val durationMs = durationMins * 60_000L
+
+            val rawItems = parseCommentItemsFromSnap(snap, taskId, nowMs)
+            val rawWaitingQueue = parseWaitingQueueFromSnap(snap)
+
+            val (items, waitingQueue, _) = runLazyExpiryAndAutoPass(rawItems, rawWaitingQueue, nowMs, durationMs)
+
+            val variants = buildUserIdVariants(userId)
+
+            var matchIdx = -1
+            if (commentId.isNotBlank()) {
+                matchIdx = items.indexOfFirst { it.id == commentId && !it.status.equals("submitted", ignoreCase = true) }
+            }
+            if (matchIdx < 0 && commentText.isNotBlank()) {
+                matchIdx = items.indexOfFirst {
+                    it.commentText.trim().equals(commentText.trim(), ignoreCase = true) &&
+                    it.assignedUser in variants &&
+                    !it.status.equals("submitted", ignoreCase = true)
+                }
+            }
+
+            if (matchIdx >= 0) {
+                val target = items[matchIdx]
+                items[matchIdx] = target.copy(
+                    status = "submitted",
+                    assignedUser = userId,
+                    claimExpiresAtMillis = 0L,
+                    submittedAtMillis = nowMs,
+                    updatedAtMillis = nowMs
+                )
             }
 
             val patch = buildTaskUpdatePatch(
