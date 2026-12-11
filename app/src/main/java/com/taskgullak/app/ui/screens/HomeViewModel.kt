@@ -194,7 +194,10 @@ class HomeViewModel(
                     val mode = task.modeType.uppercase()
                     if (isBulkActive) {
                         // Bulk users see ONLY BULK and BOTH tasks
-                        if (mode == "NORMAL" || (task.isTestMode && !task.isBulkTestMode)) return@filter false
+                        if (mode == "NORMAL" || (task.isTestMode && !task.isBulkTestMode && !task.isBothTestMode)) return@filter false
+                        if (task.bulkRestricted && task.bulkWorkerIds.isNotEmpty()) {
+                            if (!task.bulkWorkerIds.any { it in variants }) return@filter false
+                        }
                     } else {
                         // Normal users see ONLY NORMAL and BOTH tasks
                         if (mode == "BULK" || task.isBulkTestMode || task.isBulk) return@filter false
@@ -281,23 +284,30 @@ class HomeViewModel(
             )
 
     val broadcastsState: StateFlow<UiState<List<BroadcastNotification>>> =
-        repository.observeActiveBroadcasts()
-            .map<List<BroadcastNotification>, UiState<List<BroadcastNotification>>> { list ->
-                val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
-                val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: ""
-                val emailSlug = currentUserEmail.substringBefore("@").replace(".", "_")
-
-                val filtered = list.filter {
-                    val target = it.targetUserId.trim()
-                    it.id != "system_maintenance_banner" && (
-                        target.isEmpty() ||
-                        target.equals("all", ignoreCase = true) ||
-                        target == currentUserUid ||
-                        (emailSlug.isNotBlank() && target == "user_$emailSlug")
-                    )
-                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
-                UiState.Success(filtered)
+        combine(
+            repository.observeActiveBroadcasts(),
+            profileState
+        ) { list, profileUiState ->
+            if (profileUiState is UiState.Loading) {
+                return@combine UiState.Loading
             }
+            val profile = (profileUiState as? UiState.Success)?.data
+            val isBulkActive = profile?.isBulkActive == true
+            val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty().ifBlank { profile?.userId.orEmpty() }
+            val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty().ifBlank { profile?.email.orEmpty() }.trim().lowercase()
+
+            val filtered = list
+                .filter { notif ->
+                    notif.id != "system_maintenance_banner" &&
+                    com.taskgullak.app.util.TaskGullakNotificationHelper.isNoticeVisibleForMode(notif, isBulkActive, currentUserUid, currentUserEmail)
+                }
+                .distinctBy { notif ->
+                    if (notif.taskId.isNotBlank()) "task_live_${notif.taskId}" else notif.id
+                }
+                .sortedByDescending { it.createdAt?.seconds ?: 0L }
+
+            UiState.Success(filtered) as UiState<List<BroadcastNotification>>
+        }
             .catch { error ->
                 Log.w(TAG, "Error observing broadcasts", error)
                 emit(UiState.Error(error.message ?: "Failed to observe broadcasts"))

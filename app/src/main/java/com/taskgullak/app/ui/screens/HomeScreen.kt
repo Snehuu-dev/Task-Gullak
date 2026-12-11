@@ -2024,6 +2024,8 @@ private fun TaskSummarySection(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
+
         // .sec-head
         Row(
             modifier = Modifier
@@ -2038,7 +2040,7 @@ private fun TaskSummarySection(
             ) {
                 Text(
                     text = "Task Summary",
-                    color = Color(0xFF17142E),
+                    color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                     fontFamily = PoppinsFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 16.sp,
@@ -2097,15 +2099,19 @@ private fun TaskSummarySection(
                 .clip(RoundedCornerShape(21.dp))
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.96f),
-                            Color(0xFFFCFBFF).copy(alpha = 0.92f)
-                        )
+                        colors = if (isDarkTheme) {
+                            listOf(Color(0xFF131C31), Color(0xFF1E293B))
+                        } else {
+                            listOf(
+                                Color.White.copy(alpha = 0.96f),
+                                Color(0xFFFCFBFF).copy(alpha = 0.92f)
+                            )
+                        }
                     )
                 )
                 .border(
                     width = 1.dp,
-                    color = Color.White.copy(alpha = 0.90f),
+                    color = if (isDarkTheme) Color(0xFF1E293B) else Color.White.copy(alpha = 0.90f),
                     shape = RoundedCornerShape(21.dp)
                 )
                 .padding(horizontal = 14.dp, vertical = 13.dp)
@@ -2546,6 +2552,7 @@ private fun TaskGullakBottomNavBar(
     modifier: Modifier = Modifier
 ) {
     val tabs = remember { HomeBottomTab.entries }
+    val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
 
     val animatedTabIndex by animateFloatAsState(
         targetValue = activeTab.index.toFloat(),
@@ -2654,15 +2661,25 @@ private fun TaskGullakBottomNavBar(
                 close()
             }
 
-            // Fill with #barGrad (#5ccbfb -> #2aaef0 -> #0b8ad4)
+            val barGradientColors = if (isDarkTheme) {
+                arrayOf(
+                    0.0f to Color(0xFF1E1B4B),
+                    0.55f to Color(0xFF312E81),
+                    1.0f to Color(0xFF4338CA)
+                )
+            } else {
+                arrayOf(
+                    0.0f to Color(0xFF5CCBFB),
+                    0.55f to Color(0xFF2AAEF0),
+                    1.0f to Color(0xFF0B8AD4)
+                )
+            }
+
+            // Fill with barGrad
             drawPath(
                 path = barPath,
                 brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color(0xFF5CCBFB),
-                        0.55f to Color(0xFF2AAEF0),
-                        1.0f to Color(0xFF0B8AD4)
-                    ),
+                    colorStops = barGradientColors,
                     startY = barTop,
                     endY = h
                 )

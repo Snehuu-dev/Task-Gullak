@@ -27,6 +27,7 @@ object AppThemeManager {
     private const val TAG = "AppThemeManager"
     private const val PREFS_NAME = "task_gullak_theme_prefs"
     private const val KEY_MODE = "app_theme_mode"
+    private const val KEY_LAST_ALLOWED = "app_theme_last_allowed"
 
     private val _isDarkAutoAllowed = MutableStateFlow(false)
     val isDarkAutoAllowed: StateFlow<Boolean> = _isDarkAutoAllowed.asStateFlow()
@@ -41,7 +42,9 @@ object AppThemeManager {
         if (isInitialized) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val savedKey = prefs.getString(KEY_MODE, AppThemeMode.LIGHT.key) ?: AppThemeMode.LIGHT.key
+        val savedAllowed = prefs.getBoolean(KEY_LAST_ALLOWED, false)
         _selectedMode.value = AppThemeMode.fromKey(savedKey)
+        _isDarkAutoAllowed.value = savedAllowed
         isInitialized = true
     }
 
@@ -65,6 +68,8 @@ object AppThemeManager {
                         snap.getBoolean("darkModeAllowed") == true
                     )
                     _isDarkAutoAllowed.value = isAllowed
+                    val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    prefs.edit().putBoolean(KEY_LAST_ALLOWED, isAllowed).apply()
                 }
         } catch (e: Exception) {
             Log.w(TAG, "startObserving appearance failed: ${e.message}")

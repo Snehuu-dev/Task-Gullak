@@ -252,6 +252,9 @@ data class AdminTask(
     var pauseMode: String = "",
     val isTestMode: Boolean = false,
     val isBulkTestMode: Boolean = false,
+    val isBothTestMode: Boolean = false,
+    val bulkRestricted: Boolean = false,
+    val bulkWorkerIds: List<String> = emptyList(),
     // TEST MODE: only these Gmail addresses / user IDs (added in the Admin Panel) may see a test task
     val testerEmails: List<String> = emptyList(),
     val testerUserIds: List<String> = emptyList(),
@@ -459,8 +462,11 @@ data class AdminTask(
             noCommentsLeft = parsedCommentItems.isAllSubmitted(),
             forcePaused = forcePaused || pauseMode.equals("force", ignoreCase = true),
             pauseMode = pauseMode.ifBlank { if (forcePaused) "force" else "" },
-            isTestMode = isTestMode || isBulkTestMode,
+            isTestMode = isTestMode || isBulkTestMode || isBothTestMode,
             isBulkTestMode = isBulkTestMode,
+            isBothTestMode = isBothTestMode,
+            bulkRestricted = bulkRestricted,
+            bulkWorkerIds = bulkWorkerIds,
             testerEmails = testerEmails,
             testerUserIds = testerUserIds
         )
@@ -608,6 +614,9 @@ data class AvailableTask(
     val pauseMode: String = "",
     val isTestMode: Boolean = false,
     val isBulkTestMode: Boolean = false,
+    val isBothTestMode: Boolean = false,
+    val bulkRestricted: Boolean = false,
+    val bulkWorkerIds: List<String> = emptyList(),
     val testerEmails: List<String> = emptyList(),
     val testerUserIds: List<String> = emptyList()
 ) {

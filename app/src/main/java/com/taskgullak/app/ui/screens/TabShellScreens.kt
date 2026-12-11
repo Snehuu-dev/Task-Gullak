@@ -340,9 +340,10 @@ internal fun ContextualTabHeader(
             )
         }
 
+        val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
         Text(
             text = title,
-            color = Color(0xFF17142E),
+            color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
             fontFamily = PoppinsFontFamily,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 26.sp,
@@ -1241,7 +1242,7 @@ internal fun OffersTabShellContent(
                             ) {
                                 Text(
                                     text = appDisplayTitle,
-                                    color = Color(0xFF17142E),
+                                    color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                                     fontFamily = PoppinsFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
@@ -1252,7 +1253,7 @@ internal fun OffersTabShellContent(
                                 if (!isRawUrl && task.subtitle.isNotBlank()) {
                                     Text(
                                         text = task.subtitle,
-                                        color = Color(0xFF64748B),
+                                        color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B),
                                         fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Medium,
                                         fontSize = 11.sp,

@@ -822,7 +822,13 @@ class TaskGullakRepository(
 
         val testAccess = parseTaskTestAccess(data)
         val isBulkTestFlag = testAccess.isBulkTestMode
+        val isBothTestFlag = (data["isBothTest"] as? Boolean) == true || (data["adminIsBothTest"] as? Boolean) == true
         val isTestFlag = testAccess.isTestMode
+        val bulkRestrictedFlag = (data["bulkRestricted"] as? Boolean) == true || (data["bulk_restricted"] as? Boolean) == true
+        val bulkWorkers = (data["bulkWorkerIds"] as? List<*>)
+            ?.mapNotNull { it?.toString()?.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
 
         return AdminTask(
             id = doc.id,
@@ -850,6 +856,9 @@ class TaskGullakRepository(
             timerEnabled = timerEnabled,
             isTestMode = isTestFlag,
             isBulkTestMode = isBulkTestFlag,
+            isBothTestMode = isBothTestFlag,
+            bulkRestricted = bulkRestrictedFlag,
+            bulkWorkerIds = bulkWorkers,
             testerEmails = testAccess.testerEmails,
             testerUserIds = testAccess.testerUserIds,
             active = true

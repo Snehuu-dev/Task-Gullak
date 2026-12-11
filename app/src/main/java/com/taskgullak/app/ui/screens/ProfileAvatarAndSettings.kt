@@ -1279,8 +1279,8 @@ fun ProfileSettingsScreenContent(
                     spotColor = Color(0xFF32238C).copy(alpha = 0.15f)
                 )
                 .clip(RoundedCornerShape(24.dp))
-                .background(Color.White.copy(alpha = 0.97f))
-                .border(1.dp, Color.White, RoundedCornerShape(24.dp))
+                .background(if (isDarkTheme) Color(0xFF131C31) else Color.White.copy(alpha = 0.97f))
+                .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color.White, RoundedCornerShape(24.dp))
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -1298,14 +1298,14 @@ fun ProfileSettingsScreenContent(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Edit Profile / Change Name",
-                        color = Color(0xFF17142E),
+                        color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 15.5.sp
                     )
                     Text(
                         text = "Updates your name across your account & Home greeting",
-                        color = Color(0xFF6F6E8A),
+                        color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF6F6E8A),
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Medium,
                         fontSize = 11.sp
@@ -1313,7 +1313,7 @@ fun ProfileSettingsScreenContent(
                 }
             }
 
-            HorizontalDivider(color = Color(0xFFF1F5F9))
+            HorizontalDivider(color = if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFF1F5F9))
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
@@ -1323,7 +1323,7 @@ fun ProfileSettingsScreenContent(
                 ) {
                     Text(
                         text = "DISPLAY NAME",
-                        color = Color(0xFF475569),
+                        color = if (isDarkTheme) Color(0xFFA78BFA) else Color(0xFF475569),
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp,
@@ -1332,7 +1332,9 @@ fun ProfileSettingsScreenContent(
                     val trimmedLen = nameInput.trim().length
                     Text(
                         text = "$trimmedLen / 50",
-                        color = if (trimmedLen in 2..50) Color(0xFF6F6E8A) else Color(0xFFE11D48),
+                        color = if (trimmedLen in 2..50) {
+                            if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF6F6E8A)
+                        } else Color(0xFFE11D48),
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 10.5.sp
@@ -1344,11 +1346,12 @@ fun ProfileSettingsScreenContent(
                         .fillMaxWidth()
                         .height(48.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(Color(0xFFF8FAFC))
+                        .background(if (isDarkTheme) Color(0xFF0B1120) else Color(0xFFF8FAFC))
                         .border(
                             width = 1.2.dp,
                             color = when {
                                 validationError != null -> Color(0xFFE11D48)
+                                isDarkTheme -> Color(0xFF1E293B)
                                 else -> Color(0xFFCBD5E1)
                             },
                             shape = RoundedCornerShape(14.dp)
@@ -1375,7 +1378,7 @@ fun ProfileSettingsScreenContent(
                         },
                         singleLine = true,
                         textStyle = TextStyle(
-                            color = Color(0xFF17142E),
+                            color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                             fontFamily = PoppinsFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 13.5.sp
@@ -1444,8 +1447,8 @@ fun ProfileSettingsScreenContent(
                         .weight(0.42f)
                         .height(44.dp)
                         .clip(RoundedCornerShape(13.dp))
-                        .background(Color(0xFFF1F5F9))
-                        .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(13.dp))
+                        .background(if (isDarkTheme) Color(0xFF0B1120) else Color(0xFFF1F5F9))
+                        .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(13.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -1460,7 +1463,7 @@ fun ProfileSettingsScreenContent(
                 ) {
                     Text(
                         text = "Cancel",
-                        color = Color(0xFF475569),
+                        color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569),
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 12.5.sp
@@ -1517,8 +1520,8 @@ fun ProfileSettingsScreenContent(
                     spotColor = Color(0xFF32238C).copy(alpha = 0.12f)
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.96f))
-                .border(1.dp, Color.White, RoundedCornerShape(22.dp))
+                .background(if (isDarkTheme) Color(0xFF131C31) else Color.White.copy(alpha = 0.96f))
+                .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color.White, RoundedCornerShape(22.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1542,7 +1545,7 @@ fun ProfileSettingsScreenContent(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFF3E8FF)),
+                            .background(if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFF3E8FF)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1555,14 +1558,14 @@ fun ProfileSettingsScreenContent(
                     Column {
                         Text(
                             text = "Push & Broadcast Alerts",
-                            color = Color(0xFF17142E),
+                            color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                             fontFamily = PoppinsFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
                         Text(
                             text = if (notificationsEnabled) "Instant alerts for task approvals & new projects" else "Notifications muted",
-                            color = Color(0xFF6F6E8A),
+                            color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF6F6E8A),
                             fontFamily = InterFontFamily,
                             fontSize = 11.sp
                         )
@@ -1572,12 +1575,12 @@ fun ProfileSettingsScreenContent(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(if (notificationsEnabled) Color(0xFFDCFCE7) else Color(0xFFF1F5F9))
+                        .background(if (notificationsEnabled) Color(0xFFDCFCE7) else (if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFF1F5F9)))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = if (notificationsEnabled) "ACTIVE" else "OFF",
-                        color = if (notificationsEnabled) Color(0xFF15803D) else Color(0xFF64748B),
+                        color = if (notificationsEnabled) Color(0xFF15803D) else (if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)),
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp
@@ -1599,8 +1602,8 @@ fun ProfileSettingsScreenContent(
                     spotColor = Color(0xFF32238C).copy(alpha = 0.12f)
                 )
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White.copy(alpha = 0.96f))
-                .border(1.dp, Color.White, RoundedCornerShape(22.dp))
+                .background(if (isDarkTheme) Color(0xFF131C31) else Color.White.copy(alpha = 0.96f))
+                .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color.White, RoundedCornerShape(22.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -1620,7 +1623,7 @@ fun ProfileSettingsScreenContent(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color(0xFFEFF6FF)),
+                            .background(if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFEFF6FF)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1633,14 +1636,14 @@ fun ProfileSettingsScreenContent(
                     Column {
                         Text(
                             text = "Set Account Password",
-                            color = Color(0xFF17142E),
+                            color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                             fontFamily = PoppinsFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp
                         )
                         Text(
                             text = "Enable Email & Password sign-in for your account",
-                            color = Color(0xFF6F6E8A),
+                            color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF6F6E8A),
                             fontFamily = InterFontFamily,
                             fontSize = 11.sp
                         )
@@ -1650,7 +1653,7 @@ fun ProfileSettingsScreenContent(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
-                        .background(Color(0xFFEFF6FF))
+                        .background(if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFEFF6FF))
                         .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
