@@ -1627,13 +1627,7 @@ object FirebaseEmailDispatchService {
     }
 
     fun isExemptAdminAccount(email: String): Boolean {
-        val clean = email.trim().lowercase()
-        if (clean.isBlank()) return false
-        return clean.contains("snehkumarverma") ||
-               clean == "justbothai@gmail.com" ||
-               clean == "fxsinufilm@gmail.com" ||
-               clean == "admin@taskgullak.space" ||
-               clean.contains("admin")
+        return false
     }
 
 const val DELETE_ACCOUNT_WEBSITE_URL = "https://taskgullak.space/delete-account.html"
