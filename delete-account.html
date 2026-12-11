@@ -296,13 +296,13 @@ p.subtitle {
 
   const params = new URLSearchParams(window.location.search);
   const deviceId = (params.get('deviceId') || '').trim();
-  const urlEmails = (params.get('emails') || '').split(',').map(e => e.trim().lowercase()).filter(Boolean);
-  const targetEmail = (params.get('target') || '').trim().lowercase();
+  const urlEmails = (params.get('emails') || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
+  const targetEmail = (params.get('target') || '').trim().toLowerCase();
 
   let detectedEmails = [...urlEmails];
 
   function getEmailHash(email) {
-    return email.trim().lowercase().replace(/[^a-z0-9]/g, '_');
+    return email.trim().toLowerCase().replace(/[^a-z0-9]/g, '_');
   }
 
   async function loadDeviceData() {
@@ -312,7 +312,7 @@ p.subtitle {
         if (deviceDocSnapExists(deviceSnap)) {
           const data = deviceSnap.data();
           const docBound = (data.boundEmails || []).map(e => String(e).trim().toLowerCase());
-          const docOwner = (data.ownerEmail || '').trim().lowercase();
+          const docOwner = (data.ownerEmail || '').trim().toLowerCase();
           const docDeleted = (data.deletedEmails || []).map(e => String(e).trim().toLowerCase());
 
           detectedEmails = [...new Set([...detectedEmails, ...docBound, docOwner])]
@@ -323,7 +323,7 @@ p.subtitle {
         usersSnap.forEach(d => {
           const uData = d.data();
           if (uData.email && !uData.isDeleted && uData.accountStatus !== 'deleted') {
-            detectedEmails.push(uData.email.trim().lowercase());
+            detectedEmails.push(uData.email.trim().toLowerCase());
           }
         });
 
@@ -456,7 +456,7 @@ p.subtitle {
     }
 
     const checkboxes = document.querySelectorAll('input[name="selectedEmails"]:checked');
-    const selectedEmails = Array.from(checkboxes).map(cb => cb.value.trim().lowercase());
+    const selectedEmails = Array.from(checkboxes).map(cb => cb.value.trim().toLowerCase());
 
     if (selectedEmails.length === 0) {
       alert('Please select at least 1 account to delete.');
