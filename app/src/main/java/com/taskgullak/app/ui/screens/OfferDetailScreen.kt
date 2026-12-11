@@ -248,7 +248,7 @@ fun OfferDetailScreen(
                 }
 
                 // Animated Countdown Timer Pill (Normal Mode Only)
-                if (!task.modeType.equals("BULK", ignoreCase = true) && claimedComment != null && remainingMillis > 0L) {
+                if (!task.modeType.equals("BULK", ignoreCase = true) && task.timerEnabled && claimedComment != null && remainingMillis > 0L) {
                     AppTimerPill(
                         displayTime = "$mm:$ss",
                         isOn = true

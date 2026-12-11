@@ -645,7 +645,7 @@ internal fun BulkTaskSubmissionFormPanel(
         }
     }
 
-    val realAvailableCommentsCount = if (task.commentsList.isNotEmpty()) task.commentsList.size else task.remainingQuantity
+    val realAvailableCommentsCount = task.availableCommentsCount.takeIf { it >= 0 } ?: if (task.commentsList.isNotEmpty()) task.commentsList.size else task.remainingQuantity
     val maxLimit = minOf(bulkDeviceCount, task.remainingQuantity, realAvailableCommentsCount).coerceAtLeast(1)
 
     Column(
@@ -851,8 +851,8 @@ internal fun BulkTaskSubmissionFormPanel(
                         isReserving = true
                         val actualCount = minOf(selectedReserveCount, maxLimit).coerceAtLeast(1)
                         onAllocateBulkComments(actualCount) { success, msg ->
+                            isReserving = false
                             if (!success) {
-                                isReserving = false
                                 Toast.makeText(context, msg ?: "Failed to reserve comment", Toast.LENGTH_LONG).show()
                             }
                         }

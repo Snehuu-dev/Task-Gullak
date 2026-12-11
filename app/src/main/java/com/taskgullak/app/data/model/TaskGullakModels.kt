@@ -353,11 +353,14 @@ data class AdminTask(
             .replace("Downloads", "Installs", ignoreCase = true)
             .let { if (it.contains("Installs", ignoreCase = true)) it else "$it Installs" }
 
-        val effectiveModeType = (mode_type ?: modeType).let {
-            if (it.isNotBlank()) it.uppercase() else if (isBulk) "BULK" else "NORMAL"
+        val effectiveModeType = when {
+            modeType.uppercase().contains("BOTH") -> "BOTH"
+            modeType.uppercase().contains("BULK") -> "BULK"
+            else -> "NORMAL"
         }
-        val effectiveBulkMin = bulk_min_quantity ?: bulkMinQuantity
-        val effectiveBulkMax = bulk_max_quantity ?: bulkMaxQuantity
+        val isBulkFlag = (effectiveModeType == "BULK")
+        val effectiveBulkMin = (bulk_min_quantity ?: bulkMinQuantity).coerceAtLeast(1)
+        val effectiveBulkMax = (bulk_max_quantity ?: bulkMaxQuantity).coerceAtLeast(effectiveBulkMin)
 
         val parsedCommentItems = commentItems.mapNotNull { item ->
             val map = item as? Map<*, *> ?: return@mapNotNull null
@@ -411,6 +414,8 @@ data class AdminTask(
             waitingUserIds.map { uId -> WaitingQueueEntry(userId = uId, joinedAtMillis = 0L) }
         }
 
+        val effectiveTimerEnabled = if (isBulkUser || isBulkFlag || isBulkTestMode) false else timerEnabled
+
         return AvailableTask(
             id = id.ifBlank { "task_${resolvedAppName.lowercase().replace(Regex("[^a-z0-9]+"), "_")}" },
             title = title.ifBlank { resolvedAppName },
@@ -436,15 +441,15 @@ data class AdminTask(
             completedCount = realCompletedCount,
             assignedComment = resolvedComment,
             commentsList = resolvedComments,
-            isBulk = isBulk || effectiveModeType.equals("BULK", ignoreCase = true),
+            isBulk = isBulkFlag,
             modeType = effectiveModeType,
-            bulkMinQuantity = effectiveBulkMin.coerceAtLeast(1),
-            bulkMaxQuantity = effectiveBulkMax.coerceAtLeast(effectiveBulkMin),
+            bulkMinQuantity = effectiveBulkMin,
+            bulkMaxQuantity = effectiveBulkMax,
             totalQuantity = totalQuantity.coerceAtLeast(1),
             usedQuantity = effectiveUsedQty,
             remainingQuantity = effectiveRemQty,
             status = status.ifBlank { "active" },
-            timerEnabled = timerEnabled,
+            timerEnabled = effectiveTimerEnabled,
             totalCommentsCount = totalComments,
             availableCommentsCount = availableComments,
             blockedUserIds = blockedUserIds,
@@ -517,6 +522,7 @@ data class BroadcastNotification(
     val message: String = "",
     val type: String = "broadcast",
     val targetUserId: String = "all",
+    val targetMode: String = "",
     val blockedUserIds: List<String> = emptyList(),
     val excludedUserIds: List<String> = emptyList(),
     val allowedUserIds: List<String> = emptyList(),
@@ -524,12 +530,14 @@ data class BroadcastNotification(
     val testerEmails: List<String> = emptyList(),
     val testerOnly: Boolean = false,
     val excludeBulkUsers: Boolean = false,
+    val excludeNormalUsers: Boolean = false,
+    val isBulkNotification: Boolean = false,
     val taskId: String = "",
     val active: Boolean = true,
     val durationMinutes: Long = 0L,
     val expiresAtMillis: Long = 0L,
     @ServerTimestamp val createdAt: Timestamp? = null,
-    /** true = Test-Mode / selected-tester notice. Bulk-mode users receive ONLY these. */
+    /** true = Test-Mode / selected-tester notice. */
     val testNotice: Boolean = false
 ) {
     /** Admin timer: the notification stays visible only until its expiry; no timer = stays until the admin deletes it. */

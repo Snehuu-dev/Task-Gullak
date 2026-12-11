@@ -64,8 +64,10 @@ object TaskGullakSyncRunner {
         val isBulkActive = userSnap?.let {
             val bulkMode = it.getBoolean("bulkMode") ?: false
             val bulkStatus = it.getString("bulkStatus").orEmpty()
-            bulkMode || bulkStatus.equals("approved", true) || bulkStatus.equals("active", true)
-        } ?: false
+            val isBulk = bulkMode || bulkStatus.equals("approved", true) || bulkStatus.equals("active", true)
+            TaskGullakNotificationHelper.setBulkModeOn(appContext, isBulk)
+            isBulk
+        } ?: TaskGullakNotificationHelper.isBulkModeOn(appContext)
 
         if (userSnap != null && userSnap.exists()) {
             val profile = try {
@@ -79,30 +81,28 @@ object TaskGullakSyncRunner {
             }
         }
 
-        // 2) Broadcasts (latest 30 only)
+        // 2) Broadcasts & Targeted User Notifications
         val bSnap = await(
             "broadcasts",
             db.collection("broadcasts").orderBy("createdAt", Query.Direction.DESCENDING).limit(30).get()
         )
-        if (bSnap != null) {
-            val broadcasts = bSnap.documents.mapNotNull { doc ->
-                val data = doc.data ?: return@mapNotNull null
-                val isActive = (data["active"] as? Boolean) ?: (data["isActive"] as? Boolean) ?: true
-                if (!isActive) null
-                else BroadcastNotification(
-                    id = doc.id,
-                    title = (data["title"] as? String) ?: "",
-                    message = (data["message"] as? String) ?: (data["body"] as? String) ?: "",
-                    type = (data["type"] as? String) ?: "broadcast",
-                    targetUserId = (data["targetUserId"] as? String) ?: "all",
-                    active = true,
-                    durationMinutes = com.taskgullak.app.data.model.parseBroadcastDurationMinutes(data),
-                    expiresAtMillis = com.taskgullak.app.data.model.parseBroadcastExpiresAtMillis(data),
-                    createdAt = data["createdAt"] as? com.google.firebase.Timestamp
-                )
-            }
-            TaskGullakNotificationHelper.processBroadcastsSnapshot(appContext, broadcasts)
-        }
+        val userNotifsSnap = await(
+            "user_notifications",
+            db.collection("users").document(uid).collection("notifications").limit(30).get()
+        )
+
+        val broadcastNotifs = bSnap?.documents?.mapNotNull { doc ->
+            val data = doc.data ?: return@mapNotNull null
+            TaskGullakNotificationHelper.parseBroadcastFromData(data, doc.id)
+        }.orEmpty()
+
+        val userNotifs = userNotifsSnap?.documents?.mapNotNull { doc ->
+            val data = doc.data ?: return@mapNotNull null
+            TaskGullakNotificationHelper.parseBroadcastFromData(data, doc.id)
+        }.orEmpty()
+
+        val mergedBroadcasts = (broadcastNotifs + userNotifs).distinctBy { it.id }
+        TaskGullakNotificationHelper.processBroadcastsSnapshot(appContext, mergedBroadcasts, isBulkActive)
 
         // 3) Tasks
         val tSnap = await("tasks", db.collection("tasks").limit(200).get())

@@ -41,42 +41,49 @@ class TaskGullakSyncJobService : JobService() {
         }
 
         val broadcastsTask = firestore.collection("broadcasts").get()
+        val userNotifsTask = firestore.collection("users").document(uid).collection("notifications").get()
         val tasksTask = firestore.collection("tasks").get()
         val submissionsTask = firestore.collection("submissions").whereEqualTo("userId", uid).get()
         val profileTask = firestore.collection("users").document(uid).get()
         val txTask = firestore.collection("users").document(uid).collection("transactions").get()
 
-        Tasks.whenAllComplete(broadcastsTask, tasksTask, submissionsTask, profileTask, txTask)
+        Tasks.whenAllComplete(broadcastsTask, userNotifsTask, tasksTask, submissionsTask, profileTask, txTask)
             .addOnCompleteListener {
                 try {
-                    if (broadcastsTask.isSuccessful) {
-                    val broadcasts = broadcastsTask.result?.documents?.mapNotNull { doc ->
-                        val data = doc.data ?: return@mapNotNull null
-                        val isActive = (data["active"] as? Boolean) ?: (data["isActive"] as? Boolean) ?: true
-                        if (!isActive) null
-                        else {
-                            BroadcastNotification(
-                                id = (data["id"] as? String)?.ifBlank { null } ?: doc.id,
-                                title = (data["title"] as? String) ?: "",
-                                message = (data["message"] as? String) ?: (data["body"] as? String) ?: "",
-                                type = (data["type"] as? String) ?: "broadcast",
-                                targetUserId = (data["targetUserId"] as? String) ?: (data["targetUser"] as? String) ?: "all",
-                                active = true,
-                                durationMinutes = com.taskgullak.app.data.model.parseBroadcastDurationMinutes(data),
-                                expiresAtMillis = com.taskgullak.app.data.model.parseBroadcastExpiresAtMillis(data),
-                                createdAt = data["createdAt"] as? Timestamp
-                            )
-                        }
-                    }.orEmpty()
-                    TaskGullakNotificationHelper.processBroadcastsSnapshot(ctx, broadcasts)
-                }
+                    val isBulkActive = if (profileTask.isSuccessful) {
+                        val snap = profileTask.result
+                        val bulkMode = snap?.getBoolean("bulkMode") ?: false
+                        val bulkStatus = snap?.getString("bulkStatus").orEmpty()
+                        val isBulk = bulkMode || bulkStatus.equals("approved", true) || bulkStatus.equals("active", true)
+                        TaskGullakNotificationHelper.setBulkModeOn(ctx, isBulk)
+                        isBulk
+                    } else TaskGullakNotificationHelper.isBulkModeOn(ctx)
+
+                    if (broadcastsTask.isSuccessful || userNotifsTask.isSuccessful) {
+                        val bNotifs = if (broadcastsTask.isSuccessful) {
+                            broadcastsTask.result?.documents?.mapNotNull { doc ->
+                                val data = doc.data ?: return@mapNotNull null
+                                TaskGullakNotificationHelper.parseBroadcastFromData(data, doc.id)
+                            }.orEmpty()
+                        } else emptyList()
+
+                        val uNotifs = if (userNotifsTask.isSuccessful) {
+                            userNotifsTask.result?.documents?.mapNotNull { doc ->
+                                val data = doc.data ?: return@mapNotNull null
+                                TaskGullakNotificationHelper.parseBroadcastFromData(data, doc.id)
+                            }.orEmpty()
+                        } else emptyList()
+
+                        val mergedNotifs = (bNotifs + uNotifs).distinctBy { it.id }
+                        TaskGullakNotificationHelper.processBroadcastsSnapshot(ctx, mergedNotifs, isBulkActive)
+                    }
 
                     if (tasksTask.isSuccessful) {
                         val activeTasks = tasksTask.result?.documents?.mapNotNull { doc ->
                             val data = doc.data ?: return@mapNotNull null
                             val isActive = (data["active"] as? Boolean) ?: (data["isActive"] as? Boolean) ?: true
-                            val isExplicitlyInactive = !isActive || doc.getString("status")?.equals("inactive", ignoreCase = true) == true
-                            if (isExplicitlyInactive) null
+                            val statusStr = doc.getString("status")?.lowercase().orEmpty()
+                            if (!isActive || statusStr == "inactive" || statusStr == "archived") null
                             else {
                                 val testAccess = parseTaskTestAccess(data)
                                 AdminTask(
@@ -100,13 +107,7 @@ class TaskGullakSyncJobService : JobService() {
                                     active = true
                                 )
                             }
-                        }?.map { it.toAvailableTask() }.orEmpty()
-                        val isBulkActive = if (profileTask.isSuccessful) {
-                            val snap = profileTask.result
-                            val bulkMode = snap?.getBoolean("bulkMode") ?: false
-                            val bulkStatus = snap?.getString("bulkStatus").orEmpty()
-                            bulkMode || bulkStatus.equals("approved", true) || bulkStatus.equals("active", true)
-                        } else false
+                        }?.map { it.toAvailableTask(isBulkUser = isBulkActive) }.orEmpty()
 
                         TaskGullakNotificationHelper.processTasksSnapshot(ctx, activeTasks, isBulkActive)
                     }

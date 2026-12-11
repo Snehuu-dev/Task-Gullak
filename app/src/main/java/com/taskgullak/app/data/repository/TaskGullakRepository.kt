@@ -6,6 +6,7 @@ import com.taskgullak.app.R
 import com.taskgullak.app.data.model.pickFreeCommentIndices
 import com.taskgullak.app.data.model.AdminTask
 import com.taskgullak.app.data.model.parseTaskTestAccess
+import com.taskgullak.app.util.TaskGullakNotificationHelper
 import com.taskgullak.app.data.model.AiTaskVerificationResult
 import com.taskgullak.app.data.model.AvailableTask
 import com.taskgullak.app.data.model.BroadcastNotification
@@ -882,46 +883,8 @@ class TaskGullakRepository(
         val uid = auth.currentUser?.uid ?: explicitUserId.orEmpty()
 
         val parseDoc: (DocumentSnapshot) -> BroadcastNotification? = { doc ->
-            if (doc.exists()) {
-                val data = doc.data
-                if (data != null) {
-                    val isActive = (data["active"] as? Boolean) ?: (data["isActive"] as? Boolean) ?: true
-                    if (isActive) {
-                        val target = (data["targetUserId"] as? String)
-                            ?: (data["targetUser"] as? String)
-                            ?: (data["userId"] as? String)
-                            ?: "all"
-                        val blocked = (data["blockedUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
-                        val excluded = (data["excludedUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
-                        val allowed = (data["allowedUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
-                        val testerIds = (data["testerUserIds"] as? List<*>)?.mapNotNull { it?.toString()?.trim() }.orEmpty()
-                        val testerMails = (data["testerEmails"] as? List<*>)?.mapNotNull { it?.toString()?.trim()?.lowercase() }.orEmpty()
-                        val testerOnly = (data["testerOnly"] as? Boolean) ?: (data["isTestMode"] as? Boolean) ?: (data["testNotice"] as? Boolean) ?: false
-                        val excludeBulk = (data["excludeBulkUsers"] as? Boolean) ?: (data["excludeBulk"] as? Boolean) ?: false
-                        val tId = (data["taskId"] as? String)?.ifBlank { null } ?: (data["offerId"] as? String)?.ifBlank { "" }.orEmpty()
-
-                        BroadcastNotification(
-                            id = (data["id"] as? String)?.ifBlank { null } ?: doc.id,
-                            title = (data["title"] as? String) ?: "",
-                            message = (data["message"] as? String) ?: (data["body"] as? String) ?: (data["description"] as? String) ?: "",
-                            type = (data["type"] as? String) ?: "broadcast",
-                            targetUserId = target,
-                            blockedUserIds = blocked,
-                            excludedUserIds = excluded,
-                            allowedUserIds = allowed,
-                            testerUserIds = testerIds,
-                            testerEmails = testerMails,
-                            testerOnly = testerOnly,
-                            excludeBulkUsers = excludeBulk,
-                            taskId = tId,
-                            active = true,
-                            durationMinutes = com.taskgullak.app.data.model.parseBroadcastDurationMinutes(data),
-                            expiresAtMillis = com.taskgullak.app.data.model.parseBroadcastExpiresAtMillis(data),
-                            createdAt = doc.getTimestamp("createdAt"),
-                            testNotice = testerOnly
-                        )
-                    } else null
-                } else null
+            if (doc.exists() && doc.data != null) {
+                TaskGullakNotificationHelper.parseBroadcastFromData(doc.data!!, doc.id)
             } else null
         }
 
@@ -966,16 +929,17 @@ class TaskGullakRepository(
             kotlinx.coroutines.flow.flowOf(emptyList())
         }
 
-        val isUserBulkActive = appContext?.let { com.taskgullak.app.util.TaskGullakNotificationHelper.isBulkModeOn(it) } ?: false
         return combine(broadcastsFlow, notificationsFlow, userNotifsFlow, topLevelUserNotifsFlow) { list1, list2, list3, list4 ->
+            val liveIsBulkActive = appContext?.let { TaskGullakNotificationHelper.isBulkModeOn(it) } ?: false
+            val authUser = auth.currentUser
             (list1 + list2 + list3 + list4)
                 .filter { notif ->
                     notif.active &&
                     !notif.isExpired() &&
-                    (appContext == null || com.taskgullak.app.util.TaskGullakNotificationHelper.isBroadcastAllowedForUser(appContext, notif, isUserBulkActive))
+                    TaskGullakNotificationHelper.isNoticeVisibleForMode(notif, liveIsBulkActive, authUser?.uid.orEmpty(), authUser?.email.orEmpty())
                 }
                 .distinctBy { notif ->
-                    if (notif.type == "new_task" && notif.taskId.isNotBlank()) "task_live_${notif.taskId}" else notif.id
+                    if (notif.taskId.isNotBlank()) "task_live_${notif.taskId}" else notif.id
                 }
                 .sortedByDescending { it.createdAt?.toDate()?.time ?: 0L }
         }.catch { error ->

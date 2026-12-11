@@ -157,11 +157,18 @@ class HomeViewModel(
         combine(
             repository.observeActiveTasks(),
             submissionsState,
+            profileState,
             _refreshTrigger
-        ) { adminTasks, submissionsUiState, _ ->
-            val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: ""
-            val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email ?: ""
-            val emailSlug = currentUserEmail.substringBefore("@").replace(".", "_")
+        ) { adminTasks, submissionsUiState, profileUiState, _ ->
+            if (profileUiState is UiState.Loading) {
+                return@combine UiState.Loading
+            }
+
+            val userProfile = (profileUiState as? UiState.Success)?.data
+            val isBulkActive = userProfile?.isBulkActive == true
+            val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty().ifBlank { userProfile?.userId.orEmpty() }
+            val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty().ifBlank { userProfile?.email.orEmpty() }.trim().lowercase()
+            val variants = com.taskgullak.app.data.model.buildUserIdVariants(currentUserUid, currentUserEmail)
             val nowMs = System.currentTimeMillis()
 
             val submissionsList = (submissionsUiState as? UiState.Success)?.data.orEmpty()
@@ -183,11 +190,20 @@ class HomeViewModel(
 
             val filteredAndSorted = adminTasks
                 .filter { task ->
-                    // TEST MODE: a test task is shown ONLY to the Gmail users added as testers in the Admin Panel
+                    // STRICT NORMAL vs BULK USER SEPARATION BEFORE ANY ACTIVE CLAIM BYPASS
+                    val mode = task.modeType.uppercase()
+                    if (isBulkActive) {
+                        // Bulk users see ONLY BULK and BOTH tasks
+                        if (mode == "NORMAL" || (task.isTestMode && !task.isBulkTestMode)) return@filter false
+                    } else {
+                        // Normal users see ONLY NORMAL and BOTH tasks
+                        if (mode == "BULK" || task.isBulkTestMode || task.isBulk) return@filter false
+                    }
+
+                    // TEST MODE
                     if (!task.canBeSeenBy(currentUserEmail, currentUserUid)) return@filter false
 
-                    val isBlocked = task.blockedUserIds.contains(currentUserUid) ||
-                            (emailSlug.isNotBlank() && task.blockedUserIds.contains("user_$emailSlug"))
+                    val isBlocked = task.blockedUserIds.any { it in variants }
                     if (isBlocked) return@filter false
 
                     val isForcePaused = task.forcePaused || task.pauseMode.equals("force", ignoreCase = true)
@@ -199,23 +215,25 @@ class HomeViewModel(
                         if (_waitingListMap.value.containsKey(task.id)) {
                             _waitingListMap.value = _waitingListMap.value - task.id
                         }
-                        return@filter false // Task immediately disappears for 100% of users!
+                        return@filter false
                     }
 
-                    val availableTask = task.toAvailableTask()
+                    val availableTask = task.toAvailableTask(isBulkUser = isBulkActive, userUid = currentUserUid, userEmail = currentUserEmail)
 
                     // Sync user's active claims directly from availableTask.commentItems
                     val myActiveClaimItems = availableTask.commentItems.getActiveClaimsForUser(currentUserUid, currentUserEmail, nowMs)
                     if (myActiveClaimItems.isNotEmpty()) {
                         val firstClaim = myActiveClaimItems.first()
                         _claimedCommentsMap.value = _claimedCommentsMap.value + (task.id to firstClaim)
-                        if (firstClaim.claimExpiresAtMillis > nowMs) {
+                        if (!isBulkActive && firstClaim.claimExpiresAtMillis > nowMs) {
                             startTaskTimer(task.id, firstClaim.claimExpiresAtMillis)
+                        } else {
+                            stopTaskTimer(task.id)
                         }
                     }
 
                     val taskSubmissions = submissionsByTaskId[task.id].orEmpty()
-                    val hasMyActiveClaim = myActiveClaimItems.isNotEmpty() || (_claimedCommentsMap.value[task.id]?.isClaimExpired(nowMs) == false)
+                    val hasMyActiveClaim = myActiveClaimItems.isNotEmpty() || (!isBulkActive && _claimedCommentsMap.value[task.id]?.isClaimExpired(nowMs) == false)
 
                     if (hasMyActiveClaim) {
                         return@filter true
@@ -234,7 +252,7 @@ class HomeViewModel(
                 }
                 .sortedByDescending { it.createdAt?.seconds ?: 0L }
                 .map { task ->
-                    val availableTask = task.toAvailableTask()
+                    val availableTask = task.toAvailableTask(isBulkUser = isBulkActive, userUid = currentUserUid, userEmail = currentUserEmail)
                     val myActiveClaims = availableTask.commentItems.getActiveClaimsForUser(currentUserUid, currentUserEmail, nowMs)
                     val taskSubmissions = submissionsByTaskId[task.id].orEmpty()
 

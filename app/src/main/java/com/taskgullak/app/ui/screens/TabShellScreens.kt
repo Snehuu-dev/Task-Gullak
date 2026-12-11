@@ -1523,10 +1523,7 @@ internal fun OffersTabShellContent(
                                     if (!isBulkDisabled) {
                                         FirebaseEmailDispatchService.markTaskApplied(context, task.id)
                                         appliedTasksRefreshTick += 1
-                                        scope.launch {
-                                            delay(100)
-                                            activeTaskForProof = task
-                                        }
+                                        activeTaskForProof = task
                                     }
                                 }
                                 .testTag("offer_bulk_apply_${task.id}"),
@@ -1583,7 +1580,7 @@ internal fun OffersTabShellContent(
                                     if (!isNormalActionDisabled) {
                                         FirebaseEmailDispatchService.markTaskApplied(context, task.id)
                                         appliedTasksRefreshTick += 1
-                                        activeTaskForProof = if (isSelectedTask) null else task
+                                        activeTaskForProof = task
                                     }
                                 }
                                 .testTag("offer_view_details_${task.id}"),

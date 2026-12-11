@@ -379,7 +379,7 @@ class TaskCommentClaimRepository(
         val taskRef = firestore.collection("tasks").document(taskId)
         val offerRef = firestore.collection("offers").document(taskId)
         val nowMs = System.currentTimeMillis()
-        val expiresMs = nowMs + claimDurationMs
+        val expiresMs = if (isBulkMode) 0L else (nowMs + claimDurationMs)
 
         firestore.runTransaction { tx ->
             val snap = tx.get(taskRef)
@@ -395,7 +395,8 @@ class TaskCommentClaimRepository(
             }
 
             val durationMins = snap.getLong("durationMinutes") ?: 15L
-            val durationMs = durationMins * 60_000L
+            val durationMs = if (isBulkMode) 0L else (durationMins * 60_000L)
+            val expiresMs = if (isBulkMode) 0L else (nowMs + durationMs)
 
             val rawItems = parseCommentItemsFromSnap(snap, taskId, nowMs)
             val rawWaitingQueue = parseWaitingQueueFromSnap(snap)
