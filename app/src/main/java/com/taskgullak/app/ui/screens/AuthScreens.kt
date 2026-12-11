@@ -239,14 +239,18 @@ fun onGoogleSignInClicked(
                     extractedEmail.substringBefore("@").replaceFirstChar { it.uppercase() }
                 }
 
+                // CHECK MULTI-ACCOUNT DEVICE RESTRICTION FIRST BEFORE ANY DB CHECK OR NEW ACCOUNT SETUP!
+                val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(context, extractedEmail)
+                if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                    runCatching { FirebaseAuth.getInstance().signOut() }
+                    FirebaseEmailDispatchService.setUserLoggedIn(context, false)
+                    onMultiAccountViolation(multiViolation)
+                    return@launch
+                }
+
                 val existsInDb = FirebaseEmailDispatchService.checkGoogleEmailAccountExistsInDatabase(context, extractedEmail)
 
                 if (existsInDb) {
-                    val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(context, extractedEmail)
-                    if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
-                        onMultiAccountViolation(multiViolation)
-                        return@launch
-                    }
                     // One Gmail per phone: block any other Gmail on a bound device (Google login path)
                     val deviceErr = FirebaseEmailDispatchService.checkSingleAccountPerPhoneRule(context, extractedEmail)
                     if (deviceErr != null) {
@@ -458,6 +462,18 @@ fun LoginScreen(
 
         isLoginLoading = true
         coroutineScope.launch {
+            val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(
+                context = context,
+                candidateEmail = cleanEmail
+            )
+            if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                runCatching { FirebaseAuth.getInstance().signOut() }
+                FirebaseEmailDispatchService.setUserLoggedIn(context, false)
+                isLoginLoading = false
+                activeMultiAccountViolation = multiViolation
+                return@launch
+            }
+
             val result = FirebaseEmailDispatchService.signInEmailAccount(
                 context = context,
                 rawEmail = cleanEmail,
@@ -476,18 +492,6 @@ fun LoginScreen(
 
             failedAttempts = 0
             lockoutUntil = 0L
-
-            val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(
-                context = context,
-                candidateEmail = cleanEmail
-            )
-            if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
-                runCatching { FirebaseAuth.getInstance().signOut() }
-                FirebaseEmailDispatchService.setUserLoggedIn(context, false)
-                isLoginLoading = false
-                activeMultiAccountViolation = multiViolation
-                return@launch
-            }
 
             // ONE GMAIL PER PHONE: checked first. signInEmailAccount already created a Firebase session, so a blocked
             // Gmail MUST be signed out here - otherwise the app would auto-enter Home with it on the next launch.

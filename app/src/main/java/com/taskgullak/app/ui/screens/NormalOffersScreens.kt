@@ -200,10 +200,11 @@ internal fun TaskDetailsFullScreenModal(
 
                 // App Hero Header Card
                 val appDisplayTitle = task.appName.ifBlank { task.title }
+                val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
                 Surface(
                     shape = RoundedCornerShape(20.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
+                    color = if (isDarkTheme) Color(0xFF131C31) else Color.White,
+                    border = BorderStroke(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0)),
                     shadowElevation = 6.dp,
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -238,7 +239,7 @@ internal fun TaskDetailsFullScreenModal(
                             ) {
                                 Text(
                                     text = appDisplayTitle,
-                                    color = Color(0xFF17142E),
+                                    color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                                     fontFamily = PoppinsFontFamily,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontSize = 15.sp,
@@ -247,7 +248,7 @@ internal fun TaskDetailsFullScreenModal(
                                 )
                                 Text(
                                     text = task.subtitle.ifBlank { "Install App and Rate" },
-                                    color = Color(0xFF64748B),
+                                    color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B),
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Medium,
                                     fontSize = 11.sp,

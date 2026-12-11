@@ -354,6 +354,19 @@ fun TaskGullakApp(initialOpenNotifications: Boolean = false) {
 
     LaunchedEffect(currentUser, isSessionLoggedIn) {
         if (currentUser != null || isSessionLoggedIn) {
+            val userEmail = currentUser?.email.orEmpty().trim().lowercase()
+            if (userEmail.isNotBlank()) {
+                val multiViolation = FirebaseEmailDispatchService.inspectDeviceMultiAccountBinding(context, userEmail)
+                if (multiViolation != null && multiViolation.totalAccountsCount > 1) {
+                    runCatching { FirebaseAuth.getInstance().signOut() }
+                    FirebaseEmailDispatchService.setUserLoggedIn(context, false)
+                    isSessionLoggedIn = false
+                    currentUser = null
+                    currentScreen = AppScreen.Login
+                    return@LaunchedEffect
+                }
+            }
+
             TaskGullakNotificationHelper.recordUserLoginSession(context)
             FirebaseEmailDispatchService.syncAllKnownLocalAccountsToFirestore(context)
             val savedFcmToken = TaskGullakNotificationHelper.getSavedFcmToken(context)
