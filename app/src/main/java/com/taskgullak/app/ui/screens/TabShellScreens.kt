@@ -1127,6 +1127,7 @@ internal fun OffersTabShellContent(
                     }
                 )
 
+                val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
                 Box(modifier = Modifier.fillMaxWidth()) {
                     Column(
                         modifier = Modifier
@@ -1141,10 +1142,10 @@ internal fun OffersTabShellContent(
                             .clip(RoundedCornerShape(22.dp))
                             .background(
                                 Brush.verticalGradient(
-                                    colors = if (isCompletedForUser) {
-                                        listOf(Color(0xFFF8FAFC), Color(0xFFF0FDF4))
-                                    } else {
-                                        listOf(Color(0xFFFFFFFF), Color(0xFFF9F7FF))
+                                    colors = when {
+                                        isDarkTheme -> listOf(Color(0xFF131C31), Color(0xFF1E293B))
+                                        isCompletedForUser -> listOf(Color(0xFFF8FAFC), Color(0xFFF0FDF4))
+                                        else -> listOf(Color(0xFFFFFFFF), Color(0xFFF9F7FF))
                                     }
                                 )
                             )
@@ -1154,6 +1155,7 @@ internal fun OffersTabShellContent(
                                     isCompletedForUser -> Color(0xFF86EFAC)
                                     isSelectedTask -> Color(0xFF7B3FE4)
                                     isReworkRequired -> Color(0xFFFDA4AF)
+                                    isDarkTheme -> Color(0xFF1E293B)
                                     else -> Color(0xFFE9D5FF)
                                 },
                                 shape = RoundedCornerShape(22.dp)

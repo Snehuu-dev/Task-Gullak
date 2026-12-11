@@ -31,7 +31,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.runtime.collectAsState
+import com.taskgullak.app.ui.theme.AppThemeManager
+import com.taskgullak.app.ui.theme.AppThemeMode
+import com.taskgullak.app.ui.theme.LocalAppDarkTheme
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -1074,6 +1081,10 @@ fun ProfileSettingsScreenContent(
     var validationError by remember { mutableStateOf<String?>(null) }
     var saveSuccessBanner by remember { mutableStateOf<String?>(null) }
 
+    val isDarkAutoAllowed by AppThemeManager.isDarkAutoAllowed.collectAsState()
+    val selectedMode by AppThemeManager.selectedMode.collectAsState()
+    val isDarkTheme = LocalAppDarkTheme.current
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1098,8 +1109,8 @@ fun ProfileSettingsScreenContent(
                         spotColor = Color(0xFF32238C).copy(alpha = 0.14f)
                     )
                     .clip(RoundedCornerShape(13.dp))
-                    .background(Color.White)
-                    .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(13.dp))
+                    .background(if (isDarkTheme) Color(0xFF131C31) else Color.White)
+                    .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(13.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1111,7 +1122,7 @@ fun ProfileSettingsScreenContent(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Back to My Profile",
-                    tint = Color(0xFF17142E),
+                    tint = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                     modifier = Modifier.size(19.dp)
                 )
             }
@@ -1127,12 +1138,133 @@ fun ProfileSettingsScreenContent(
                 )
                 Text(
                     text = "Settings",
-                    color = Color(0xFF17142E),
+                    color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                     fontFamily = PoppinsFontFamily,
                     fontWeight = FontWeight.ExtraBold,
                     fontSize = 24.sp,
                     letterSpacing = (-0.5).sp
                 )
+            }
+        }
+
+        // Admin-Gated Appearance Card (VERY TOP of Settings, immediately below header)
+        if (isDarkAutoAllowed) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = RoundedCornerShape(24.dp),
+                        ambientColor = Color(0xFF32238C).copy(alpha = 0.08f),
+                        spotColor = Color(0xFF32238C).copy(alpha = 0.15f)
+                    )
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(if (isDarkTheme) Color(0xFF131C31) else Color.White.copy(alpha = 0.97f))
+                    .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(24.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFEEF2FF)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DarkMode,
+                            contentDescription = "Appearance",
+                            tint = if (isDarkTheme) Color(0xFFA78BFA) else Color(0xFF6366F1),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Appearance",
+                            color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
+                            fontFamily = PoppinsFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Text(
+                            text = "Choose app theme (Light, Dark, or System Auto)",
+                            color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B),
+                            fontFamily = InterFontFamily,
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+
+                // 3-Button Segmented Selector: Light | Dark | Auto
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isDarkTheme) Color(0xFF0B1120) else Color(0xFFF1F5F9))
+                        .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(14.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val modes = listOf(
+                        Triple(AppThemeMode.LIGHT, "Light", Icons.Outlined.LightMode),
+                        Triple(AppThemeMode.DARK, "Dark", Icons.Outlined.DarkMode),
+                        Triple(AppThemeMode.AUTO, "Auto", Icons.Outlined.BrightnessAuto)
+                    )
+
+                    modes.forEach { (mode, label, icon) ->
+                        val isSelected = selectedMode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isSelected) {
+                                        if (isDarkTheme) Color(0xFF1E293B) else Color.White
+                                    } else Color.Transparent
+                                )
+                                .then(
+                                    if (isSelected) Modifier.border(1.dp, if (isDarkTheme) Color(0xFFA78BFA).copy(alpha = 0.5f) else Color(0xFF6366F1).copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                                    else Modifier
+                                )
+                                .clickable {
+                                    AppThemeManager.setThemeMode(appCtx, mode)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = label,
+                                    tint = if (isSelected) {
+                                        if (isDarkTheme) Color(0xFFA78BFA) else Color(0xFF6366F1)
+                                    } else {
+                                        if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                    },
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = label,
+                                    fontFamily = PoppinsFontFamily,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 12.5.sp,
+                                    color = if (isSelected) {
+                                        if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF1E1B4B)
+                                    } else {
+                                        if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

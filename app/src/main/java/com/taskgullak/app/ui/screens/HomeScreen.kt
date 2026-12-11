@@ -283,9 +283,9 @@ fun HomeScreen(
         rawTasks.filter { task ->
             val mode = task.modeType.uppercase()
             if (isBulkUser) {
-                mode == "BULK" || mode == "BOTH" || task.isBulk
+                mode == "BULK" || mode == "BOTH"
             } else {
-                (mode == "NORMAL" || mode == "SINGLE" || mode == "BOTH" || !task.isBulk) && mode != "BULK"
+                (mode == "NORMAL" || mode == "BOTH") && !task.isBulkTestMode && !task.isBulk
             }
         }
     }
@@ -347,12 +347,17 @@ fun HomeScreen(
     }
 
     LaunchedEffect(profile?.isBulkActive) {
-        TaskGullakNotificationHelper.setBulkModeOn(context, profile?.isBulkActive == true)
+        if (profile != null) {
+            TaskGullakNotificationHelper.setBulkModeOn(context, profile.isBulkActive)
+        }
     }
 
-    LaunchedEffect(broadcastsUiState, profile?.isBulkActive) {
+    LaunchedEffect(broadcastsUiState, profileUiState) {
+        if (profileUiState is UiState.Loading) return@LaunchedEffect
+        val isBulk = profile?.isBulkActive == true
+        TaskGullakNotificationHelper.setBulkModeOn(context, isBulk)
         val list = (broadcastsUiState as? UiState.Success)?.data ?: return@LaunchedEffect
-        TaskGullakNotificationHelper.processBroadcastsSnapshot(context, list)
+        TaskGullakNotificationHelper.processBroadcastsSnapshot(context, list, isBulk)
     }
 
     LaunchedEffect(submissionsUiState) {

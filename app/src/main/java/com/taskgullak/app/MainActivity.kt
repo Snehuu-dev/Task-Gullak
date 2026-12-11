@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -168,7 +169,21 @@ class MainActivity : ComponentActivity() {
         val openNotificationsFromIntent = isNotificationOpenIntent(intent)
         clearNotificationIntentExtras(intent)
         setContent {
-            MyApplicationTheme {
+            val appCtx = applicationContext
+            LaunchedEffect(Unit) {
+                com.taskgullak.app.ui.theme.AppThemeManager.startObserving(appCtx)
+            }
+            val isDarkAutoAllowed by com.taskgullak.app.ui.theme.AppThemeManager.isDarkAutoAllowed.collectAsState()
+            val selectedMode by com.taskgullak.app.ui.theme.AppThemeManager.selectedMode.collectAsState()
+            val isSystemDark = androidx.compose.foundation.isSystemInDarkTheme()
+
+            val effectiveDark = com.taskgullak.app.ui.theme.AppThemeManager.isDarkThemeEffective(
+                isAllowed = isDarkAutoAllowed,
+                mode = selectedMode,
+                isSystemDark = isSystemDark
+            )
+
+            MyApplicationTheme(darkTheme = effectiveDark) {
                 TaskGullakApp(initialOpenNotifications = openNotificationsFromIntent)
             }
         }

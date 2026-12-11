@@ -798,14 +798,19 @@ data class TaskTestAccess(
 fun parseTaskTestAccess(data: Map<String, Any?>): TaskTestAccess {
     val bulkTest = (data["isBulkTestMode"] as? Boolean) == true ||
         (data["bulkTestMode"] as? Boolean) == true ||
-        (data["isBulkTest"] as? Boolean) == true
-    val normalTest = (data["isNormalTest"] as? Boolean) == true
-    val testerOnly = (data["testerOnly"] as? Boolean) == true
+        (data["isBulkTest"] as? Boolean) == true ||
+        (data["adminIsBulkTest"] as? Boolean) == true
+    val normalTest = (data["isNormalTest"] as? Boolean) == true ||
+        (data["adminIsNormalTest"] as? Boolean) == true
+    val bothTest = (data["isBothTest"] as? Boolean) == true ||
+        (data["adminIsBothTest"] as? Boolean) == true
+    val testerOnly = (data["testerOnly"] as? Boolean) == true ||
+        (data["adminTesterOnly"] as? Boolean) == true
     val explicit = (data["isTestMode"] as? Boolean) == true ||
         (data["testMode"] as? Boolean) == true ||
         (data["isTest"] as? Boolean) == true
     val testerType = (data["testerType"] as? String).orEmpty().trim().lowercase()
-    val isTest = bulkTest || normalTest || testerOnly || explicit || testerType == "normal" || testerType == "bulk"
+    val isTest = bulkTest || normalTest || bothTest || testerOnly || explicit || testerType == "normal" || testerType == "bulk"
     val emails = (data["testerEmails"] as? List<*>)
         ?.mapNotNull { it?.toString()?.trim()?.lowercase()?.takeIf { s -> s.isNotEmpty() } }
         ?.distinct()
