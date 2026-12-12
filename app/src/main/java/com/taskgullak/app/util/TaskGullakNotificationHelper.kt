@@ -48,6 +48,43 @@ object TaskGullakNotificationHelper {
 
     private const val TAG = "TGNotificationHelper"
 
+    const val KEY_USER_NOTIFICATIONS_ENABLED = "tg_user_notifications_enabled_v1"
+
+    private val _userNotificationsEnabledFlow = MutableStateFlow(true)
+    val userNotificationsEnabledFlow: StateFlow<Boolean> = _userNotificationsEnabledFlow.asStateFlow()
+
+    fun isUserNotificationsEnabled(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean(KEY_USER_NOTIFICATIONS_ENABLED, true)
+        _userNotificationsEnabledFlow.value = enabled
+        return enabled
+    }
+
+    fun setUserNotificationsEnabled(context: Context, enabled: Boolean) {
+        val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
+        prefs.edit().putBoolean(KEY_USER_NOTIFICATIONS_ENABLED, enabled).apply()
+        _userNotificationsEnabledFlow.value = enabled
+
+        if (!enabled) {
+            try {
+                NotificationManagerCompat.from(context).cancelAll()
+                val messaging = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+                listOf("all_users", "normal_users", "bulk_users", "task_gullak_broadcasts", "new_tasks").forEach { topic ->
+                    messaging.unsubscribeFromTopic(topic)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Unsubscribe topics on mute failed: ${e.message}")
+            }
+        } else {
+            try {
+                com.taskgullak.app.service.TaskGullakFcmClient.subscribeDefaultTopics(context)
+                updateTopicSubscriptionsForUserMode(context, isBulkModeOn(context))
+            } catch (e: Exception) {
+                Log.w(TAG, "Resubscribe topics on unmute failed: ${e.message}")
+            }
+        }
+    }
+
     const val CHANNEL_ID = "tg_admin_live_updates"
     const val EXTRA_OPEN_NOTIFICATIONS = "extra_open_notifications_screen"
     private const val CHANNEL_NAME = "Task Gullak Live Updates & Rewards"
@@ -148,12 +185,14 @@ object TaskGullakNotificationHelper {
 
         val rawMode = (data["targetMode"] as? String)?.ifBlank { null }
             ?: (data["target_mode"] as? String)?.ifBlank { null }
+            ?: (data["modeType"] as? String)?.ifBlank { null }
+            ?: (data["mode_type"] as? String)?.ifBlank { null }
             ?: (data["mode"] as? String)?.ifBlank { null }
             ?: ""
 
-        val excludeBulk = (data["excludeBulkUsers"] as? Boolean) == true || (data["excludeBulk"] as? Boolean) == true
-        val excludeNormal = (data["excludeNormalUsers"] as? Boolean) == true || (data["excludeNormal"] as? Boolean) == true
-        val isBulkNotice = (data["isBulkNotification"] as? Boolean) == true || (data["isBulk"] as? Boolean) == true
+        val excludeBulk = (data["excludeBulkUsers"] as? Boolean) == true || (data["excludeBulk"] as? Boolean) == true || (data["normalOnly"] as? Boolean) == true || rawMode.equals("normal", true) || rawMode.equals("tester_normal", true)
+        val excludeNormal = (data["excludeNormalUsers"] as? Boolean) == true || (data["excludeNormal"] as? Boolean) == true || (data["bulkOnly"] as? Boolean) == true || (data["isBulkNotification"] as? Boolean) == true || (data["isBulk"] as? Boolean) == true || rawMode.equals("bulk", true) || rawMode.equals("tester_bulk", true)
+        val isBulkNotice = (data["isBulkNotification"] as? Boolean) == true || (data["isBulk"] as? Boolean) == true || rawMode.equals("bulk", true) || rawMode.equals("tester_bulk", true)
 
         val tId = (data["taskId"] as? String)?.ifBlank { null }
             ?: (data["offerId"] as? String)?.ifBlank { null }
@@ -278,7 +317,22 @@ object TaskGullakNotificationHelper {
         b: BroadcastNotification,
         isUserBulk: Boolean = isBulkModeOn(context)
     ): Boolean {
-        return isNoticeVisibleForMode(b, isUserBulk)
+        if (!b.active || b.isExpired()) return false
+        return isNotificationAllowedForUser(
+            context = context,
+            blockedUserIds = b.blockedUserIds,
+            excludedUserIds = b.excludedUserIds,
+            targetUserId = b.targetUserId,
+            targetMode = b.targetMode,
+            allowedUserIds = b.allowedUserIds,
+            testerUserIds = b.testerUserIds,
+            testerEmails = b.testerEmails,
+            testerOnly = b.testerOnly || b.testNotice,
+            excludeBulkUsers = b.excludeBulkUsers,
+            excludeNormalUsers = b.excludeNormalUsers,
+            isBulkNotification = b.isBulkNotification,
+            isUserBulk = isUserBulk
+        )
     }
 
     @Synchronized
@@ -857,7 +911,7 @@ object TaskGullakNotificationHelper {
 
     @Synchronized
     fun processBroadcastsSnapshot(context: Context, list: List<BroadcastNotification>, isUserBulkActive: Boolean = isBulkModeOn(context)) {
-        val bulkOn = isUserBulkActive || isBulkModeOn(context)
+        val bulkOn = isUserBulkActive
         val activeBroadcasts = list.filter { b ->
             b.active &&
             b.id != "system_maintenance_banner" &&
@@ -888,6 +942,12 @@ object TaskGullakNotificationHelper {
                 if (createdAtMs > 0L && cursorCutoff > 0L && createdAtMs < (cursorCutoff - 5000L)) {
                     markEventSeenSilently(context, dedupeKey)
                     markEventSeenSilently(context, b.id)
+                    return@forEach
+                }
+
+                if (!isUserNotificationsEnabled(context)) {
+                    markEventSeenSilently(context, b.id)
+                    markEventSeenSilently(context, dedupeKey)
                     return@forEach
                 }
 

@@ -93,25 +93,25 @@ class TaskGullakBackgroundSyncService : Service() {
                 if (error != null || snapshot == null) return@addSnapshotListener
                 val broadcasts = snapshot.documents.mapNotNull { doc ->
                     val data = doc.data ?: return@mapNotNull null
-                    val isActive = (data["active"] as? Boolean) ?: (data["isActive"] as? Boolean) ?: true
-                    if (!isActive) null
-                    else {
-                        BroadcastNotification(
-                            id = (data["id"] as? String)?.ifBlank { null } ?: doc.id,
-                            title = (data["title"] as? String) ?: "",
-                            message = (data["message"] as? String) ?: (data["body"] as? String) ?: "",
-                            type = (data["type"] as? String) ?: "broadcast",
-                            targetUserId = (data["targetUserId"] as? String) ?: (data["targetUser"] as? String) ?: "all",
-                            active = true,
-                            durationMinutes = com.taskgullak.app.data.model.parseBroadcastDurationMinutes(data),
-                            expiresAtMillis = com.taskgullak.app.data.model.parseBroadcastExpiresAtMillis(data),
-                            createdAt = data["createdAt"] as? Timestamp
-                        )
-                    }
+                    TaskGullakNotificationHelper.parseBroadcastFromData(data, doc.id)
                 }
-                TaskGullakNotificationHelper.processBroadcastsSnapshot(ctx, broadcasts)
+                TaskGullakNotificationHelper.processBroadcastsSnapshot(ctx, broadcasts, isBulkActiveState)
             }
         activeListeners.add(broadcastsReg)
+
+        // 1b. Listen for Targeted User Notifications (/users/{uid}/notifications)
+        val userNotifsReg = firestore.collection("users")
+            .document(uid)
+            .collection("notifications")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null || snapshot == null) return@addSnapshotListener
+                val userNotifs = snapshot.documents.mapNotNull { doc ->
+                    val data = doc.data ?: return@mapNotNull null
+                    TaskGullakNotificationHelper.parseBroadcastFromData(data, doc.id)
+                }
+                TaskGullakNotificationHelper.processBroadcastsSnapshot(ctx, userNotifs, isBulkActiveState)
+            }
+        activeListeners.add(userNotifsReg)
 
         // 2. Listen for Admin Panel Newly Added Tasks (/tasks)
         val tasksReg = firestore.collection("tasks")

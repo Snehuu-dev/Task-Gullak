@@ -147,6 +147,12 @@ class NotificationReceiver : BroadcastReceiver() {
             messageId: String? = null
         ) {
             val appContext = context.applicationContext
+            if (!TaskGullakNotificationHelper.isUserNotificationsEnabled(appContext)) {
+                if (!messageId.isNullOrBlank()) {
+                    TaskGullakNotificationHelper.markEventSeenSilently(appContext, messageId)
+                }
+                return
+            }
 
             val resolvedTitle = title?.takeIf { it.isNotBlank() }
                 ?: data[EXTRA_TITLE]?.takeIf { it.isNotBlank() }
@@ -169,14 +175,14 @@ class NotificationReceiver : BroadcastReceiver() {
             val blockedUserIds = data["blockedUserIds"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val excludedUserIds = data["excludedUserIds"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val targetUserId = data["targetUserId"] ?: data["targetUser"] ?: "all"
-            val targetMode = data["targetMode"] ?: data["target_mode"] ?: data["mode"] ?: ""
+            val targetMode = data["targetMode"] ?: data["target_mode"] ?: data["modeType"] ?: data["mode_type"] ?: data["mode"] ?: ""
             val allowedUserIds = data["allowedUserIds"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val testerUserIds = data["testerUserIds"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val testerEmails = data["testerEmails"]?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val testerOnly = data["testerOnly"] == "1" || data["testNotice"] == "1" || data["isTestMode"] == "1"
-            val excludeBulkUsers = data["excludeBulkUsers"] == "1" || data["excludeBulk"] == "1"
-            val excludeNormalUsers = data["excludeNormalUsers"] == "1" || data["excludeNormal"] == "1"
-            val isBulkNotification = data["isBulkNotification"] == "1" || data["isBulk"] == "1"
+            val excludeBulkUsers = data["excludeBulkUsers"] == "1" || data["excludeBulk"] == "1" || data["normalOnly"] == "1" || targetMode.equals("normal", true) || targetMode.equals("tester_normal", true)
+            val excludeNormalUsers = data["excludeNormalUsers"] == "1" || data["excludeNormal"] == "1" || data["bulkOnly"] == "1" || data["isBulkNotification"] == "1" || data["isBulk"] == "1" || targetMode.equals("bulk", true) || targetMode.equals("tester_bulk", true)
+            val isBulkNotification = data["isBulkNotification"] == "1" || data["isBulk"] == "1" || data["bulkOnly"] == "1" || targetMode.equals("bulk", true) || targetMode.equals("tester_bulk", true)
             val taskId = data["taskId"] ?: data["offerId"] ?: data["task_id"] ?: ""
 
             if (!TaskGullakNotificationHelper.isNotificationAllowedForUser(
@@ -243,6 +249,11 @@ class NotificationReceiver : BroadcastReceiver() {
             title: String,
             message: String
         ): Boolean {
+            val appContext = context.applicationContext
+            if (!TaskGullakNotificationHelper.isUserNotificationsEnabled(appContext)) {
+                TaskGullakNotificationHelper.markEventSeenSilently(appContext, uniqueId)
+                return false
+            }
             TaskGullakNotificationHelper.ensureNotificationChannel(context)
             if (!TaskGullakNotificationHelper.areNotificationsEnabled(context)) {
                 Log.w(TAG, "Notifications disabled/denied; recorded in-app only.")
@@ -397,6 +408,12 @@ object TaskGullakFcmClient {
     fun subscribeDefaultTopics(context: Context) {
         try {
             val messaging = FirebaseMessaging.getInstance()
+            if (!TaskGullakNotificationHelper.isUserNotificationsEnabled(context)) {
+                (DEFAULT_TOPICS + MODE_TOPICS).forEach { topic ->
+                    messaging.unsubscribeFromTopic(topic)
+                }
+                return
+            }
             DEFAULT_TOPICS.forEach { topic ->
                 messaging.subscribeToTopic(topic).addOnCompleteListener {
                     if (!it.isSuccessful) Log.w(TAG, "subscribe($topic) failed: ${it.exception?.message}")

@@ -10,6 +10,7 @@ import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -2812,7 +2813,8 @@ internal fun ProfileTabShellContent(
    onSignOut: () -> Unit
 ) {
    val context = LocalContext.current
-   var notificationsEnabled by remember { mutableStateOf(true) }
+   LaunchedEffect(Unit) { TaskGullakNotificationHelper.isUserNotificationsEnabled(context) }
+   val notificationsEnabled by TaskGullakNotificationHelper.userNotificationsEnabledFlow.collectAsState()
    var showAvatarPickerSheet by remember { mutableStateOf(false) }
    var showHelpSupportSheet by remember { mutableStateOf(false) }
    var showSupportBotSheet by remember { mutableStateOf(false) }
@@ -2950,7 +2952,7 @@ internal fun ProfileTabShellContent(
            userInitial = userInitial,
            notificationsEnabled = notificationsEnabled,
            isSavingName = isSavingName,
-           onToggleNotifications = { notificationsEnabled = !notificationsEnabled },
+           onToggleNotifications = { TaskGullakNotificationHelper.setUserNotificationsEnabled(context, !notificationsEnabled) },
            onOpenAvatarPicker = { showAvatarPickerSheet = true },
            onSaveDisplayName = onSaveDisplayName,
            onBackToProfile = { isInSettingsSubScreen = false },
@@ -3278,7 +3280,7 @@ internal fun ProfileTabShellContent(
            Row(
                modifier = Modifier
                    .fillMaxWidth()
-                   .clickable { notificationsEnabled = !notificationsEnabled }
+                   .clickable { TaskGullakNotificationHelper.setUserNotificationsEnabled(context, !notificationsEnabled) }
                    .padding(horizontal = 16.dp, vertical = 10.dp)
                    .testTag("profile_notification_toggle_row"),
                verticalAlignment = Alignment.CenterVertically,
@@ -3315,7 +3317,7 @@ internal fun ProfileTabShellContent(
                }
                Switch(
                    checked = notificationsEnabled,
-                   onCheckedChange = { notificationsEnabled = it },
+                   onCheckedChange = { TaskGullakNotificationHelper.setUserNotificationsEnabled(context, it) },
                    colors = SwitchDefaults.colors(
                        checkedThumbColor = Color.White,
                        checkedTrackColor = Color(0xFF16A34A)

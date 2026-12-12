@@ -348,7 +348,7 @@ fun HomeScreen(
 
     LaunchedEffect(profile?.isBulkActive) {
         if (profile != null) {
-            TaskGullakNotificationHelper.setBulkModeOn(context, profile.isBulkActive)
+            TaskGullakNotificationHelper.updateTopicSubscriptionsForUserMode(context, profile.isBulkActive)
         }
     }
 
@@ -578,7 +578,7 @@ fun HomeScreen(
     if (showNotificationsScreen) {
         NotificationsScreen(
             firstName = firstName,
-            broadcasts = broadcasts.filter { TaskGullakNotificationHelper.isNoticeVisibleForMode(it, profile?.isBulkActive == true) },
+            broadcasts = broadcasts.filter { TaskGullakNotificationHelper.isNoticeVisibleForMode(it, profile?.isBulkActive == true, profile?.userId.orEmpty(), profile?.email.orEmpty()) },
             submissions = submissions,
             transactions = transactions,
             onBack = { showNotificationsScreen = false },
