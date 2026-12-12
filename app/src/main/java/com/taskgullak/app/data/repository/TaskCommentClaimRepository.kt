@@ -460,7 +460,6 @@ class TaskCommentClaimRepository(
                 nowMs = nowMs
             )
             tx.update(taskRef, patch)
-            try { tx.update(offerRef, patch) } catch (_: Exception) {}
 
             existingClaims
         }.await()

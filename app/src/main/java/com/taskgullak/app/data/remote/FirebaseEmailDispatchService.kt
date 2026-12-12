@@ -1664,21 +1664,29 @@ fun purgeLocalDeletedEmails(context: Context, deletedEmails: List<String>) {
     }
 }
 
+private var cachedViolationEmail: String = ""
+private var cachedViolationResult: MultiAccountDeviceViolation? = null
+private var cachedViolationTimeMs: Long = 0L
+
 suspend fun inspectDeviceMultiAccountBinding(
     context: Context,
     candidateEmail: String,
     candidatePhoneE164: String = ""
 ): MultiAccountDeviceViolation? = withContext(Dispatchers.IO) {
     val cleanCandidateEmail = candidateEmail.trim().lowercase()
+    val nowMs = System.currentTimeMillis()
+    if (cleanCandidateEmail == cachedViolationEmail && (nowMs - cachedViolationTimeMs) < 10_000L) {
+        return@withContext cachedViolationResult
+    }
+
     val deviceId = getDeviceHardwareId(context)
     if (deviceId.isBlank() || deviceId == "taskgullak_android_device") return@withContext null
 
     val db = resolveFirestoreInstance(context)
     val deviceDocRef = db.collection("device_accounts").document(deviceId)
 
-    // Fetch device_accounts/{deviceId} using Source.SERVER first so website deletions reflect immediately
-    val deviceSnap = runCatching { deviceDocRef.get(com.google.firebase.firestore.Source.SERVER).await() }
-        .getOrNull() ?: runCatching { deviceDocRef.get().await() }.getOrNull()
+    // Fast default cache-first / network fallback lookup
+    val deviceSnap = runCatching { deviceDocRef.get().await() }.getOrNull()
 
     val deletedEmails = (deviceSnap?.get("deletedEmails") as? List<*>)
         ?.mapNotNull { it?.toString()?.trim()?.lowercase() }
@@ -1693,10 +1701,8 @@ suspend fun inspectDeviceMultiAccountBinding(
         purgeLocalDeletedEmails(context, deletedEmails)
     }
 
-    // Fetch users (where deviceId == deviceId) using Source.SERVER first
+    // Fast users query
     val usersSnap = runCatching {
-        db.collection("users").whereEqualTo("deviceId", deviceId).get(com.google.firebase.firestore.Source.SERVER).await()
-    }.getOrNull() ?: runCatching {
         db.collection("users").whereEqualTo("deviceId", deviceId).get().await()
     }.getOrNull()
 
@@ -1718,6 +1724,9 @@ suspend fun inspectDeviceMultiAccountBinding(
         if (rawAllEmails.isNotEmpty() && cleanCandidateEmail.isNotBlank()) {
             bindDeviceToAccount(context, cleanCandidateEmail, candidatePhoneE164)
         }
+        cachedViolationEmail = cleanCandidateEmail
+        cachedViolationResult = null
+        cachedViolationTimeMs = nowMs
         return@withContext null
     }
 
@@ -1726,7 +1735,7 @@ suspend fun inspectDeviceMultiAccountBinding(
     val websiteUrl = buildDeleteAccountWebsiteUrl(deviceId, rawAllEmails, cleanCandidateEmail)
     val msg = "Multi-Account Device Restriction: Your device is currently bound with $total accounts (${rawAllEmails.joinToString(", ")}). To continue using Task Gullak, you must delete $mustDelete account(s) on our website so only 1 account remains on this device."
 
-    MultiAccountDeviceViolation(
+    val result = MultiAccountDeviceViolation(
         deviceId = deviceId,
         boundEmails = rawAllEmails,
         totalAccountsCount = total,
@@ -1734,6 +1743,11 @@ suspend fun inspectDeviceMultiAccountBinding(
         message = msg,
         deleteWebsiteUrl = websiteUrl
     )
+
+    cachedViolationEmail = cleanCandidateEmail
+    cachedViolationResult = result
+    cachedViolationTimeMs = nowMs
+    result
 }
 
 /**
