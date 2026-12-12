@@ -662,14 +662,16 @@ object TaskGullakNotificationHelper {
     fun isBulkModeOn(context: Context): Boolean =
         context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE).getBoolean("tg_bulk_mode_on", false)
 
-    /** BULK RULE: Bulk mode users have task notifications completely disabled. */
-    fun isNoticeVisibleForMode(b: BroadcastNotification, isBulkActive: Boolean): Boolean =
-        if (isBulkActive) false else true
-
     fun updateTopicSubscriptionsForUserMode(context: Context, isBulkActive: Boolean) {
         setBulkModeOn(context, isBulkActive)
         try {
             val messaging = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+            if (!isUserNotificationsEnabled(context)) {
+                listOf("all_users", "normal_users", "bulk_users", "task_gullak_broadcasts", "new_tasks").forEach {
+                    messaging.unsubscribeFromTopic(it)
+                }
+                return
+            }
             if (isBulkActive) {
                 messaging.subscribeToTopic("bulk_users")
                 messaging.unsubscribeFromTopic("normal_users")
@@ -749,6 +751,7 @@ object TaskGullakNotificationHelper {
     }
 
     fun areNotificationsEnabled(context: Context): Boolean {
+        if (!isUserNotificationsEnabled(context)) return false
         if (!hasNotificationPermission(context)) return false
         return try {
             val compat = NotificationManagerCompat.from(context)
@@ -772,6 +775,10 @@ object TaskGullakNotificationHelper {
         message: String,
         timeoutAfterMs: Long = -1L
     ) {
+        if (!isUserNotificationsEnabled(context)) {
+            markEventSeenSilently(context, uniqueKey)
+            return
+        }
         val dismissed = loadDismissedNotificationIds(context)
         if (dismissed.contains(uniqueKey) || dismissed.contains(uniqueKey.removePrefix("push_"))) {
             return
@@ -876,10 +883,21 @@ object TaskGullakNotificationHelper {
     fun isEventAlreadySeen(context: Context, uniqueKey: String): Boolean {
         if (uniqueKey.isBlank()) return true
         val dismissed = loadDismissedNotificationIds(context)
-        if (dismissed.contains(uniqueKey)) return true
         val userKey = getActiveUserKey(context)
         val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
-        return prefs.getBoolean("${uniqueKey}_$userKey", false) || prefs.getBoolean(uniqueKey, false)
+
+        val keysToCheck = setOf(
+            uniqueKey,
+            "broadcast_$uniqueKey",
+            "push_$uniqueKey"
+        )
+
+        if (dismissed.any { it in keysToCheck }) return true
+
+        return keysToCheck.any { key ->
+            val scopedKey = "${key}_$userKey"
+            prefs.getBoolean(scopedKey, false) || prefs.getBoolean(key, false)
+        }
     }
 
     @Synchronized

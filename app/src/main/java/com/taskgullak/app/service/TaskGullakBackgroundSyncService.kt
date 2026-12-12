@@ -76,6 +76,7 @@ class TaskGullakBackgroundSyncService : Service() {
         attachedUserId = uid
 
         val ctx = applicationContext
+        isBulkActiveState = TaskGullakNotificationHelper.isBulkModeOn(ctx)
         val databaseId = try {
             ctx.getString(R.string.firestore_database_id)
         } catch (_: Exception) {
