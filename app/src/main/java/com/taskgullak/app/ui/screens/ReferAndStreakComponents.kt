@@ -832,18 +832,19 @@ private fun ReferStatMiniBox(
     mainValue: String,
     subLabel: String
 ) {
+    val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFFF9FAFB))
-            .border(1.dp, Color(0xFFE5E7EB), RoundedCornerShape(14.dp))
+            .background(if (isDarkTheme) Color(0xFF131C31) else Color(0xFFF9FAFB))
+            .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE5E7EB), RoundedCornerShape(14.dp))
             .padding(vertical = 10.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = topLabel,
-            color = Color(0xFF6B7280),
+            color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF6B7280),
             fontFamily = PoppinsFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 8.5.sp,
@@ -858,7 +859,7 @@ private fun ReferStatMiniBox(
         )
         Text(
             text = subLabel,
-            color = Color(0xFF6B7280),
+            color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF6B7280),
             fontFamily = InterFontFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 9.sp,

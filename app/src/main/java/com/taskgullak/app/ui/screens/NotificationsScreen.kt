@@ -181,16 +181,21 @@ fun NotificationsScreen(
         }
     }
 
+    val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        Color(0xFFF7F8FF),
-                        Color(0xFFF3F5FF),
-                        Color(0xFFF9F7FF)
-                    )
+                    colors = if (isDarkTheme) {
+                        listOf(Color(0xFF0B1120), Color(0xFF0F172A), Color(0xFF131B2E))
+                    } else {
+                        listOf(
+                            Color(0xFFF7F8FF),
+                            Color(0xFFF3F5FF),
+                            Color(0xFFF9F7FF)
+                        )
+                    }
                 )
             )
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -489,6 +494,7 @@ private fun NotificationFeedCard(
     item: UnifiedNotificationItem,
     onDelete: () -> Unit
 ) {
+    val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -498,8 +504,8 @@ private fun NotificationFeedCard(
                 spotColor = Color(0xFF32238C).copy(alpha = 0.10f)
             )
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White.copy(alpha = 0.96f))
-            .border(1.dp, Color(0xFFEDE9FE), RoundedCornerShape(18.dp))
+            .background(if (isDarkTheme) Color(0xFF131C31) else Color.White.copy(alpha = 0.96f))
+            .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFEDE9FE), RoundedCornerShape(18.dp))
             .padding(14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.Top
@@ -582,7 +588,7 @@ private fun NotificationFeedCard(
 
             Text(
                 text = item.title,
-                color = Color(0xFF17142E),
+                color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                 fontFamily = PoppinsFontFamily,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
@@ -592,7 +598,7 @@ private fun NotificationFeedCard(
 
             Text(
                 text = item.message,
-                color = Color(0xFF64748B),
+                color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B),
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Normal,
                 fontSize = 12.sp,

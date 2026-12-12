@@ -72,10 +72,11 @@ fun SupportBotBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFFFCFBFF),
+        containerColor = if (isDarkTheme) Color(0xFF131C31) else Color(0xFFFCFBFF),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     ) {
         SupportBotContent(

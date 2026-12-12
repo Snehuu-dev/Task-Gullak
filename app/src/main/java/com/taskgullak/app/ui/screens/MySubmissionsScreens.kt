@@ -48,6 +48,7 @@ internal fun SubmissionMetricTile(
     label: String,
     modifier: Modifier = Modifier
 ) {
+    val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
     Column(
         modifier = modifier
             .shadow(
@@ -57,8 +58,8 @@ internal fun SubmissionMetricTile(
                 spotColor = Color(0xFF32238C).copy(alpha = 0.12f)
             )
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(18.dp))
+            .background(if (isDarkTheme) Color(0xFF131C31) else Color.White)
+            .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(18.dp))
             .padding(vertical = 14.dp, horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -166,9 +167,10 @@ internal fun MySubmissionsFullScreenModal(
                 WindowCompat.setDecorFitsSystemWindows(window, false)
             }
         }
+        val isDarkTheme = com.taskgullak.app.ui.theme.LocalAppDarkTheme.current
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = Color(0xFFF8FAFC)
+            color = if (isDarkTheme) Color(0xFF0B1120) else Color(0xFFF8FAFC)
         ) {
             Column(
                 modifier = Modifier
@@ -188,22 +190,22 @@ internal fun MySubmissionsFullScreenModal(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
-                            .border(1.dp, Color(0xFFE2E8F0), CircleShape)
+                            .background(if (isDarkTheme) Color(0xFF131C31) else Color.White)
+                            .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), CircleShape)
                             .clickable { onDismiss() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back",
-                            tint = Color(0xFF1E293B),
+                            tint = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF1E293B),
                             modifier = Modifier.size(18.dp)
                         )
                     }
 
                     Text(
                         text = "My submissions",
-                        color = Color(0xFF17142E),
+                        color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                         fontFamily = PoppinsFontFamily,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 22.sp
@@ -294,8 +296,8 @@ internal fun MySubmissionsFullScreenModal(
                             spotColor = Color(0xFF32238C).copy(alpha = 0.12f)
                         )
                         .clip(RoundedCornerShape(18.dp))
-                        .background(Color.White)
-                        .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(18.dp))
+                        .background(if (isDarkTheme) Color(0xFF131C31) else Color.White)
+                        .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(18.dp))
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
@@ -399,8 +401,8 @@ internal fun MySubmissionsFullScreenModal(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(Color.White)
-                                .border(1.dp, Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
+                                .background(if (isDarkTheme) Color(0xFF131C31) else Color.White)
+                                .border(1.dp, if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0), RoundedCornerShape(16.dp))
                                 .padding(13.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
