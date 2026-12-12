@@ -210,8 +210,11 @@ object TaskGullakNotificationHelper {
         userEmail: String = ""
     ): Boolean {
         val authUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-        val uid = userUid.ifBlank { authUser?.uid.orEmpty() }
-        val email = userEmail.ifBlank { authUser?.email.orEmpty() }.trim().lowercase()
+        val fallbackEmail = context?.let { com.taskgullak.app.data.remote.FirebaseEmailDispatchService.getDeviceOwnerEmail(it) }.orEmpty()
+        val fallbackUid = context?.let { com.taskgullak.app.data.remote.FirebaseEmailDispatchService.resolveActiveFirestoreUserId(it) }.orEmpty()
+
+        val uid = userUid.ifBlank { authUser?.uid.orEmpty().ifBlank { fallbackUid } }
+        val email = userEmail.ifBlank { authUser?.email.orEmpty().ifBlank { fallbackEmail } }.trim().lowercase()
         val variants = com.taskgullak.app.data.model.buildUserIdVariants(uid, email)
 
         // 1. Check blockedUserIds and excludedUserIds
@@ -809,64 +812,20 @@ object TaskGullakNotificationHelper {
         if (uniqueKey.isBlank()) return
         val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
         val userKey = getActiveUserKey(context)
-
-        val rawKey = uniqueKey
-            .removePrefix("push_")
-            .removePrefix("broadcast_")
-            .removePrefix("notif_")
-            .removePrefix("task_live_")
-            .removePrefix("task_")
-            .removePrefix("tx_")
-            .removePrefix("sub_status_")
-
-        val keysToMark = setOf(
-            uniqueKey,
-            rawKey,
-            "push_$rawKey",
-            "broadcast_$rawKey",
-            "task_live_$rawKey",
-            "task_$rawKey"
-        )
-
-        val ed = prefs.edit()
-        keysToMark.forEach { key ->
-            ed.putBoolean("${key}_$userKey", true)
-            ed.putBoolean(key, true)
-        }
-        ed.apply()
+        prefs.edit()
+            .putBoolean("${uniqueKey}_$userKey", true)
+            .putBoolean(uniqueKey, true)
+            .apply()
     }
 
     @Synchronized
     fun isEventAlreadySeen(context: Context, uniqueKey: String): Boolean {
         if (uniqueKey.isBlank()) return true
         val dismissed = loadDismissedNotificationIds(context)
+        if (dismissed.contains(uniqueKey)) return true
         val userKey = getActiveUserKey(context)
         val prefs = context.getSharedPreferences(PREFS_NOTIFIED, Context.MODE_PRIVATE)
-
-        val rawKey = uniqueKey
-            .removePrefix("push_")
-            .removePrefix("broadcast_")
-            .removePrefix("notif_")
-            .removePrefix("task_live_")
-            .removePrefix("task_")
-            .removePrefix("tx_")
-            .removePrefix("sub_status_")
-
-        val keysToCheck = setOf(
-            uniqueKey,
-            rawKey,
-            "push_$rawKey",
-            "broadcast_$rawKey",
-            "task_live_$rawKey",
-            "task_$rawKey"
-        )
-
-        if (dismissed.any { it in keysToCheck }) return true
-
-        return keysToCheck.any { key ->
-            val scopedKey = "${key}_$userKey"
-            prefs.getBoolean(scopedKey, false) || prefs.getBoolean(key, false)
-        }
+        return prefs.getBoolean("${uniqueKey}_$userKey", false) || prefs.getBoolean(uniqueKey, false)
     }
 
     @Synchronized
