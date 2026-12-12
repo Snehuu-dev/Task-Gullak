@@ -724,8 +724,15 @@ internal fun OffersTabShellContent(
         || bulkStatus.equals("approved", ignoreCase = true)
         || bulkStatus.equals("active", ignoreCase = true)
 
-    val currentAuthEmail = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty().trim().lowercase() }
-    val currentAuthUid = remember { com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty() }
+    val authUser = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+    val fallbackEmail = remember(context) { com.taskgullak.app.data.remote.FirebaseEmailDispatchService.getDeviceOwnerEmail(context) }
+    val fallbackUid = remember(context) { com.taskgullak.app.data.remote.FirebaseEmailDispatchService.resolveActiveFirestoreUserId(context).orEmpty() }
+    val currentAuthEmail = remember(authUser?.email, userProfile?.email, fallbackEmail) {
+        (authUser?.email.orEmpty().ifBlank { userProfile?.email.orEmpty() }.ifBlank { fallbackEmail }).trim().lowercase()
+    }
+    val currentAuthUid = remember(authUser?.uid, userProfile?.userId, fallbackUid) {
+        authUser?.uid.orEmpty().ifBlank { userProfile?.userId.orEmpty() }.ifBlank { fallbackUid }.trim()
+    }
 
     val filteredTasks = remember(availableTasks, isUserBulkActive, submissions, currentAuthEmail, currentAuthUid, claimedCommentsMap) {
         val nowMs = System.currentTimeMillis()

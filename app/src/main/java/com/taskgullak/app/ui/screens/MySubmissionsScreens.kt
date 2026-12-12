@@ -1,6 +1,7 @@
 package com.taskgullak.app.ui.screens
 
 import android.view.ViewGroup
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -435,7 +436,7 @@ internal fun MySubmissionsFullScreenModal(
                                 ) {
                                     Text(
                                         text = sub.taskTitle.ifBlank { "Task Submission" },
-                                        color = Color(0xFF17142E),
+                                        color = if (isDarkTheme) Color(0xFFF1F5F9) else Color(0xFF17142E),
                                         fontFamily = PoppinsFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 13.5.sp,
@@ -444,7 +445,7 @@ internal fun MySubmissionsFullScreenModal(
                                     )
                                     Text(
                                         text = if (sub.proofText.isNotBlank()) sub.proofText else "Screenshot Proof Uploaded",
-                                        color = Color(0xFF64748B),
+                                        color = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B),
                                         fontFamily = InterFontFamily,
                                         fontSize = 11.sp,
                                         maxLines = 1,
@@ -458,7 +459,7 @@ internal fun MySubmissionsFullScreenModal(
                                 ) {
                                     Text(
                                         text = "+₹${sub.rewardAmount}",
-                                        color = if (isApproved) Color(0xFF059669) else Color(0xFF1E293B),
+                                        color = if (isApproved) Color(0xFF059669) else (if (isDarkTheme) Color(0xFFCBD5E1) else Color(0xFF1E293B)),
                                         fontFamily = PoppinsFontFamily,
                                         fontWeight = FontWeight.ExtraBold,
                                         fontSize = 14.sp
@@ -476,6 +477,26 @@ internal fun MySubmissionsFullScreenModal(
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                         )
                                     }
+                                }
+                            }
+
+                            if (isRejected && sub.adminNote.isNotBlank()) {
+                                val sanitizedReason = sub.adminNote
+                                    .replace(Regex("admin panel", RegexOption.IGNORE_CASE), "Review Desk")
+                                    .replace(Regex("\\badmin\\b", RegexOption.IGNORE_CASE), "Verification Team")
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color(0xFFFEF2F2),
+                                    border = BorderStroke(1.dp, Color(0xFFFECDD3)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Reason: $sanitizedReason",
+                                        color = Color(0xFF991B1B),
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
                                 }
                             }
                         }

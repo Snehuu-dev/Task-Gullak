@@ -166,8 +166,16 @@ class HomeViewModel(
 
             val userProfile = (profileUiState as? UiState.Success)?.data
             val isBulkActive = userProfile?.isBulkActive == true
-            val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty().ifBlank { userProfile?.userId.orEmpty() }
-            val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty().ifBlank { userProfile?.email.orEmpty() }.trim().lowercase()
+            val ctx = com.google.firebase.FirebaseApp.getInstance().applicationContext
+            val fallbackEmail = FirebaseEmailDispatchService.getDeviceOwnerEmail(ctx)
+            val fallbackUid = FirebaseEmailDispatchService.resolveActiveFirestoreUserId(ctx).orEmpty()
+            val currentUserUid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid.orEmpty()
+                .ifBlank { userProfile?.userId.orEmpty() }
+                .ifBlank { fallbackUid }
+            val currentUserEmail = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.email.orEmpty()
+                .ifBlank { userProfile?.email.orEmpty() }
+                .ifBlank { fallbackEmail }
+                .trim().lowercase()
             val variants = com.taskgullak.app.data.model.buildUserIdVariants(currentUserUid, currentUserEmail)
             val nowMs = System.currentTimeMillis()
 
@@ -200,14 +208,16 @@ class HomeViewModel(
                         }
                     } else {
                         // Normal users see ONLY NORMAL and BOTH tasks
-                        if (mode == "BULK" || task.isBulkTestMode || task.isBulk) return@filter false
+                        if ((mode == "BULK" || task.isBulkTestMode || task.isBulk) && mode != "BOTH" && mode != "NORMAL" && mode != "TEST") return@filter false
                     }
 
                     // TEST MODE
                     if (!task.canBeSeenBy(currentUserEmail, currentUserUid)) return@filter false
 
-                    val isBlocked = task.blockedUserIds.any { it in variants }
-                    if (isBlocked) return@filter false
+                    if (!task.isTestMode) {
+                        val isBlocked = task.blockedUserIds.any { it in variants }
+                        if (isBlocked) return@filter false
+                    }
 
                     val isForcePaused = task.forcePaused || task.pauseMode.equals("force", ignoreCase = true)
                     if (isForcePaused) {

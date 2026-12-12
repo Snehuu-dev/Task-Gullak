@@ -705,14 +705,18 @@ sealed class ClaimResult {
 fun buildUserIdVariants(userId: String, email: String = ""): Set<String> {
     val uid = userId.trim()
     val mail = email.trim().lowercase()
-    val emailSlug = if (mail.contains("@")) mail.substringBefore("@").replace(".", "_") else ""
+    val shortSlug = if (mail.contains("@")) mail.substringBefore("@").replace(".", "_") else ""
+    val fullSlug = if (mail.isNotBlank()) mail.replace(Regex("[^a-z0-9]"), "_") else ""
     return setOf(
         uid,
         uid.lowercase(),
         if (uid.isNotBlank()) "user_$uid" else "",
         if (uid.isNotBlank()) "user_${uid.lowercase()}" else "",
-        emailSlug,
-        if (emailSlug.isNotBlank()) "user_$emailSlug" else ""
+        mail,
+        shortSlug,
+        if (shortSlug.isNotBlank()) "user_$shortSlug" else "",
+        fullSlug,
+        if (fullSlug.isNotBlank()) "user_$fullSlug" else ""
     ).filter { it.isNotBlank() }.toSet()
 }
 
@@ -819,20 +823,24 @@ fun parseTaskTestAccess(data: Map<String, Any?>): TaskTestAccess {
         (data["testMode"] as? Boolean) == true ||
         (data["isTest"] as? Boolean) == true
     val testerType = (data["testerType"] as? String).orEmpty().trim().lowercase()
-    val isTest = bulkTest || normalTest || bothTest || testerOnly || explicit || testerType == "normal" || testerType == "bulk"
-    val emails = (data["testerEmails"] as? List<*>)
-        ?.mapNotNull { it?.toString()?.trim()?.lowercase()?.takeIf { s -> s.isNotEmpty() } }
-        ?.distinct()
-        .orEmpty()
-    val ids = (data["testerUserIds"] as? List<*>)
-        ?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }
-        ?.distinct()
-        .orEmpty()
+    val isTest = bulkTest || normalTest || bothTest || testerOnly || explicit || testerType == "normal" || testerType == "bulk" || testerType == "both"
+
+    val emailsFromDoc = (
+        (data["testerEmails"] as? List<*>) ?:
+        (data["testEmails"] as? List<*>) ?:
+        (data["allowedEmails"] as? List<*>)
+    )?.mapNotNull { it?.toString()?.trim()?.lowercase()?.takeIf { s -> s.isNotEmpty() } }?.distinct().orEmpty()
+
+    val idsFromDoc = (
+        (data["testerUserIds"] as? List<*>) ?:
+        (data["allowedUserIds"] as? List<*>)
+    )?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } }?.distinct().orEmpty()
+
     return TaskTestAccess(
         isTestMode = isTest,
         isBulkTestMode = bulkTest,
-        testerEmails = emails,
-        testerUserIds = ids
+        testerEmails = emailsFromDoc,
+        testerUserIds = idsFromDoc
     )
 }
 
@@ -849,11 +857,35 @@ fun isTestTaskAllowedFor(
     uid: String?
 ): Boolean {
     if (!isTestMode) return true
-    val mail = email.orEmpty().trim().lowercase()
-    val id = uid.orEmpty().trim()
-    if (mail.isNotEmpty() && testerEmails.any { it.trim().lowercase() == mail }) return true
-    if (id.isNotEmpty() && testerUserIds.any { it.trim() == id }) return true
-    return false
+    val rawMail = email.orEmpty().trim().lowercase()
+    val normalizedMail = if (rawMail.endsWith("@googlemail.com")) {
+        rawMail.replace("@googlemail.com", "@gmail.com")
+    } else rawMail
+    val canonicalMail = if (normalizedMail.endsWith("@gmail.com")) {
+        val username = normalizedMail.substringBefore("@").replace(".", "")
+        "$username@gmail.com"
+    } else normalizedMail
+
+    val idVariants = buildUserIdVariants(uid.orEmpty().trim(), rawMail).map { it.lowercase() }
+
+    val normalizedTesterEmails = testerEmails.map { m ->
+        val clean = m.trim().lowercase()
+        val norm = if (clean.endsWith("@googlemail.com")) clean.replace("@googlemail.com", "@gmail.com") else clean
+        if (norm.endsWith("@gmail.com")) {
+            val user = norm.substringBefore("@").replace(".", "")
+            "$user@gmail.com"
+        } else norm
+    }
+    val normalizedTesterIds = testerUserIds.map { it.trim().lowercase() }
+
+    val emailMatch = rawMail.isNotBlank() && (
+        rawMail in normalizedTesterEmails ||
+        normalizedMail in normalizedTesterEmails ||
+        canonicalMail in normalizedTesterEmails
+    )
+    val idMatch = idVariants.any { it in normalizedTesterIds }
+
+    return emailMatch || idMatch
 }
 
 fun List<TaskCommentItem>.getActiveClaimsForUser(

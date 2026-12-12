@@ -762,12 +762,13 @@ class TaskGullakRepository(
 
     fun observeRootUserSubmissions(userId: String): Flow<List<TaskSubmission>> {
         val path = "submissions"
-        return db.collection("submissions")
-            .whereEqualTo("userId", userId)
-            .snapshots()
-            .map { querySnapshot ->
-                querySnapshot.documents.mapNotNull { doc ->
-                    runCatching {
+        val userEmail = auth.currentUser?.email.orEmpty().trim().lowercase()
+        val emailFlow = if (userEmail.isNotBlank()) {
+            db.collection("submissions")
+                .whereEqualTo("userEmail", userEmail)
+                .snapshots()
+                .map { querySnapshot ->
+                    querySnapshot.documents.mapNotNull { doc ->
                         val data = doc.data ?: return@mapNotNull null
                         TaskSubmission(
                             id = (data["id"] as? String)?.ifBlank { null } ?: doc.id,
@@ -785,13 +786,43 @@ class TaskGullakRepository(
                             createdAt = doc.getTimestamp("createdAt"),
                             updatedAt = doc.getTimestamp("updatedAt")
                         )
-                    }.getOrNull()
+                    }
+                }.catch { emit(emptyList()) }
+        } else {
+            kotlinx.coroutines.flow.flowOf(emptyList())
+        }
+
+        val idFlow = db.collection("submissions")
+            .whereEqualTo("userId", userId)
+            .snapshots()
+            .map { querySnapshot ->
+                querySnapshot.documents.mapNotNull { doc ->
+                    val data = doc.data ?: return@mapNotNull null
+                    TaskSubmission(
+                        id = (data["id"] as? String)?.ifBlank { null } ?: doc.id,
+                        userId = (data["userId"] as? String) ?: userId,
+                        userName = (data["userName"] as? String) ?: "",
+                        userEmail = (data["userEmail"] as? String) ?: "",
+                        taskId = (data["taskId"] as? String) ?: "",
+                        taskTitle = (data["taskTitle"] as? String) ?: "",
+                        category = (data["category"] as? String) ?: "Task",
+                        rewardAmount = ((data["rewardAmount"] as? Number) ?: (data["reward"] as? Number))?.toLong() ?: 0L,
+                        proofText = (data["proofText"] as? String) ?: "",
+                        screenshotBase64 = (data["screenshotBase64"] as? String) ?: "",
+                        status = (data["status"] as? String) ?: "pending",
+                        adminNote = (data["adminNote"] as? String) ?: "",
+                        createdAt = doc.getTimestamp("createdAt"),
+                        updatedAt = doc.getTimestamp("updatedAt")
+                    )
                 }
-            }
-            .catch { error ->
-                Log.w("TaskGullakRepository", "Root submissions read note ($path): ${error.message}")
-                emit(emptyList())
-            }
+            }.catch { emit(emptyList()) }
+
+        return combine(idFlow, emailFlow) { list1, list2 ->
+            (list1 + list2).distinctBy { it.id }
+        }.catch { error ->
+            Log.w("TaskGullakRepository", "Root submissions read note ($path): ${error.message}")
+            emit(emptyList())
+        }
     }
 
     private fun parseAdminTaskFromDoc(doc: com.google.firebase.firestore.DocumentSnapshot): AdminTask? {
@@ -815,11 +846,6 @@ class TaskGullakRepository(
                 else -> "NORMAL"
             }
         val rawMode = rawModeStr.uppercase()
-        val isBulkFlag = if (rawMode == "TEST") false else ((data["isBulk"] as? Boolean) ?: rawMode.contains("BULK") || rawMode.contains("BOTH"))
-        val minQty = ((data["bulkMinQuantity"] as? Number) ?: (data["bulk_min_quantity"] as? Number))?.toInt() ?: 1
-        val maxQty = ((data["bulkMaxQuantity"] as? Number) ?: (data["bulk_max_quantity"] as? Number))?.toInt() ?: 5
-        val timerEnabled = if (rawMode.contains("BULK")) false else ((data["timerEnabled"] as? Boolean) ?: (data["timer_enabled"] as? Boolean) ?: true)
-
         val testAccess = parseTaskTestAccess(data)
         val isBulkTestFlag = testAccess.isBulkTestMode
         val isBothTestFlag = (data["isBothTest"] as? Boolean) == true || (data["adminIsBothTest"] as? Boolean) == true
@@ -829,6 +855,16 @@ class TaskGullakRepository(
             ?.mapNotNull { it?.toString()?.trim() }
             ?.filter { it.isNotEmpty() }
             .orEmpty()
+
+        val resolvedModeType = when {
+            isBothTestFlag || rawMode.contains("BOTH") -> "BOTH"
+            isBulkTestFlag || rawMode.contains("BULK") -> "BULK"
+            else -> "NORMAL"
+        }
+        val isBulkFlag = (resolvedModeType == "BULK")
+        val minQty = ((data["bulkMinQuantity"] as? Number) ?: (data["bulk_min_quantity"] as? Number))?.toInt() ?: 1
+        val maxQty = ((data["bulkMaxQuantity"] as? Number) ?: (data["bulk_max_quantity"] as? Number))?.toInt() ?: 5
+        val timerEnabled = if (resolvedModeType == "BULK") false else ((data["timerEnabled"] as? Boolean) ?: (data["timer_enabled"] as? Boolean) ?: true)
 
         return AdminTask(
             id = doc.id,
@@ -844,8 +880,8 @@ class TaskGullakRepository(
             comments = (data["comments"] as? List<*>)?.mapNotNull { it?.toString()?.trim()?.takeIf { s -> s.isNotEmpty() } } ?: emptyList(),
             commentItems = (data["commentItems"] as? List<*>)?.mapNotNull { it as? Map<String, Any?> } ?: emptyList(),
             blockedUserIds = (data["blockedUserIds"] as? List<*>)?.mapNotNull { it?.toString() } ?: emptyList(),
-            isBulk = isBulkFlag || isBulkTestFlag,
-            modeType = if (isBulkTestFlag && !rawMode.contains("BOTH")) "BULK" else rawMode.uppercase(),
+            isBulk = isBulkFlag,
+            modeType = resolvedModeType,
             bulkMinQuantity = minQty,
             bulkMaxQuantity = maxQty,
             targetCount = totalQty.toLong(),

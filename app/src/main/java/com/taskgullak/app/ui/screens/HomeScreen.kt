@@ -285,7 +285,7 @@ fun HomeScreen(
             if (isBulkUser) {
                 mode == "BULK" || mode == "BOTH"
             } else {
-                (mode == "NORMAL" || mode == "BOTH") && !task.isBulkTestMode && !task.isBulk
+                (mode == "NORMAL" || mode == "BOTH" || mode == "TEST") && !task.isBulkTestMode && !task.isBulk
             }
         }
     }

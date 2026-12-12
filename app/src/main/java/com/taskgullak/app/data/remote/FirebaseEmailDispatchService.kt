@@ -637,19 +637,111 @@ object FirebaseEmailDispatchService {
         return "user_${sanitized.take(100)}"
     }
 
+    fun saveCanonicalUserIdForEmail(context: Context, email: String, uid: String) {
+        val clean = email.trim().lowercase()
+        if (clean.isBlank() || uid.isBlank()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_EMAIL_AUTH, Context.MODE_PRIVATE)
+        prefs.edit().putString("canonical_uid_$clean", uid.trim()).apply()
+    }
+
+    fun getCanonicalUserIdForEmail(context: Context, email: String): String {
+        val clean = email.trim().lowercase()
+        if (clean.isBlank()) return ""
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_EMAIL_AUTH, Context.MODE_PRIVATE)
+        return prefs.getString("canonical_uid_$clean", "").orEmpty().trim()
+    }
+
+    suspend fun resolveOrFindCanonicalUserIdByEmail(context: Context, email: String): String = withContext(Dispatchers.IO) {
+        val cleanEmail = email.trim().lowercase()
+        if (cleanEmail.isBlank()) return@withContext ""
+
+        val currentAuthUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
+        if (currentAuthUser != null && currentAuthUser.email?.equals(cleanEmail, ignoreCase = true) == true && currentAuthUser.uid.isNotBlank()) {
+            saveCanonicalUserIdForEmail(context, cleanEmail, currentAuthUser.uid)
+            return@withContext currentAuthUser.uid
+        }
+
+        val cachedUid = getCanonicalUserIdForEmail(context, cleanEmail)
+        if (cachedUid.isNotBlank() && !cachedUid.startsWith("user_")) {
+            return@withContext cachedUid
+        }
+
+        val db = resolveFirestoreInstance(context)
+        val defaultDerivedId = deriveFirestoreUserIdFromEmail(cleanEmail)
+
+        val candidateDocs = mutableListOf<com.google.firebase.firestore.DocumentSnapshot>()
+        runCatching {
+            val byEmailSnap = db.collection("users").whereEqualTo("email", cleanEmail).get().await()
+            candidateDocs.addAll(byEmailSnap.documents)
+        }
+        if (defaultDerivedId.isNotBlank() && candidateDocs.none { it.id == defaultDerivedId }) {
+            runCatching {
+                val derivedSnap = db.collection("users").document(defaultDerivedId).get().await()
+                if (derivedSnap.exists()) {
+                    candidateDocs.add(derivedSnap)
+                }
+            }
+        }
+
+        if (candidateDocs.isNotEmpty()) {
+            val bestDoc = candidateDocs.distinctBy { it.id }.maxWithOrNull(Comparator { d1, d2 ->
+                val id1 = d1.id
+                val id2 = d2.id
+                val isRealUid1 = !id1.startsWith("user_")
+                val isRealUid2 = !id2.startsWith("user_")
+
+                if (isRealUid1 != isRealUid2) {
+                    return@Comparator if (isRealUid1) 1 else -1
+                }
+
+                val bal1 = d1.getLong("walletBalance") ?: 0L
+                val bal2 = d2.getLong("walletBalance") ?: 0L
+                if (bal1 != bal2) return@Comparator bal1.compareTo(bal2)
+
+                val tasks1 = d1.getLong("completedTasksCount") ?: 0L
+                val tasks2 = d2.getLong("completedTasksCount") ?: 0L
+                if (tasks1 != tasks2) return@Comparator tasks1.compareTo(tasks2)
+
+                val bulk1 = d1.getBoolean("bulkMode") == true || d1.getString("bulkStatus")?.equals("approved", true) == true
+                val bulk2 = d2.getBoolean("bulkMode") == true || d2.getString("bulkStatus")?.equals("approved", true) == true
+                bulk1.compareTo(bulk2)
+            })
+
+            if (bestDoc != null && bestDoc.id.isNotBlank()) {
+                val resolvedUid = bestDoc.id
+                saveCanonicalUserIdForEmail(context, cleanEmail, resolvedUid)
+                return@withContext resolvedUid
+            }
+        }
+
+        val fallbackUid = cachedUid.ifBlank { defaultDerivedId }
+        if (fallbackUid.isNotBlank()) {
+            saveCanonicalUserIdForEmail(context, cleanEmail, fallbackUid)
+        }
+        fallbackUid
+    }
+
     /**
      * Resolves the active Firestore user document ID for the current session:
      * 1. Uses `Firebase.auth.currentUser?.uid` if signed in via primary Firebase Auth (Google).
-     * 2. Falls back to `deriveFirestoreUserIdFromEmail(getSavedUserEmail(context))` when logged in via Email & Password.
+     * 2. Falls back to canonical UID or `deriveFirestoreUserIdFromEmail` when logged in via Email & Password.
      */
     fun resolveActiveFirestoreUserId(context: Context): String? {
         val currentFirebaseUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
         if (currentFirebaseUser != null && currentFirebaseUser.uid.isNotBlank()) {
+            val userEmail = currentFirebaseUser.email.orEmpty().trim().lowercase()
+            if (userEmail.isNotBlank()) {
+                saveCanonicalUserIdForEmail(context, userEmail, currentFirebaseUser.uid)
+            }
             return currentFirebaseUser.uid
         }
         if (!isUserLoggedIn(context)) return null
         val savedEmail = getSavedUserEmail(context).trim().lowercase()
         if (savedEmail.isBlank()) return null
+
+        val canonicalUid = getCanonicalUserIdForEmail(context, savedEmail)
+        if (canonicalUid.isNotBlank()) return canonicalUid
+
         return deriveFirestoreUserIdFromEmail(savedEmail).takeIf { it.isNotBlank() }
     }
 
@@ -676,13 +768,8 @@ object FirebaseEmailDispatchService {
             }
         }.ifBlank { "Task Gullak Member" }
 
-        val currentFirebaseUser = runCatching { FirebaseAuth.getInstance().currentUser }.getOrNull()
         val targetUid = explicitUserId?.takeIf { it.isNotBlank() }
-            ?: if (currentFirebaseUser != null && currentFirebaseUser.email?.equals(cleanEmail, ignoreCase = true) == true) {
-                currentFirebaseUser.uid
-            } else {
-                deriveFirestoreUserIdFromEmail(cleanEmail)
-            }
+            ?: resolveOrFindCanonicalUserIdByEmail(context, cleanEmail)
         if (targetUid.isBlank()) return@withContext
 
         val effectiveRefCode = getOrCreateReferralCode(context, cleanEmail)
